@@ -29,7 +29,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -63,7 +63,7 @@ async function boot() {
     if (document.querySelector('.sheet-bg, .search, .story')) return;   // tab shortcuts never switch the page behind a sheet
     const tabs = CZ.visibleTabs(S());
     if (/^[1-4]$/.test(e.key) && tabs[+e.key - 1]) { show(tabs[+e.key - 1]); e.preventDefault(); }
-    else if (e.key === 'r') { if (!rt.online) toast('Offline — Sudachi syncs when you are back online'); else refreshAll(true); }
+    else if (e.key === 'r') { if (!rt.online) toast('Offline — MyLibrary syncs when you are back online'); else refreshAll(true); }
     else if (e.key === ',') show('more');
     else if (e.key === 'l') { IT.logSheet(); e.preventDefault(); }
     else if (e.key === '+') { TU.plusMenu(); e.preventDefault(); }
@@ -161,7 +161,7 @@ function handleIncoming() {
         if (dup) { toast(`Already in your library: ${M.shown(dup)}`); IT.openItem(dup.id); return; }
         IT.addSheet({ kind: sh.kind || 'movie', title: sh.title, creator: sh.creator || '', from: sh.site || 'another app', ids: sh.src || sh.malId ? { src: sh.src || '', extId: sh.extId || '', malId: sh.malId || '', ...(sh.src === 'steam' ? { cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${sh.extId}/header.jpg` } : {}) } : null });
       }, 300);
-      else toast('Nothing Sudachi could use came with that share');
+      else toast('Nothing MyLibrary could use came with that share');
       return;
     }
     const capture = /^#capture=/.test(location.hash) ? decodeURIComponent(location.hash.slice(9)).slice(0, 4000) : '';
@@ -229,7 +229,7 @@ function render() {
   let body;
   try { body = fn(); } catch (e) { console.error(e); body = crashCard(e); }   // one broken screen never blanks the app
   el.replaceChildren(...[backBar(), authBanner(), body].flat(Infinity).filter(Boolean));
-  if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'Sudachi'));
+  if (!el.querySelector('h1')) el.prepend(h('h1', { class: 'sr-only' }, VIEW_NAMES[rt.view] || 'MyLibrary'));
   if (keep) { const i = el.querySelector(keep); if (i) { i.focus({ preventScroll: true }); try { const p = caret ?? i.value.length; i.setSelectionRange(p, p); } catch {} } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'); if (pt) pt.textContent = rt.view === 'today' ? '' : VIEW_NAMES[rt.view];
@@ -310,7 +310,7 @@ async function pullState(fromConflict = false) {
   const got = await G.loadRemoteState(S().settings.driveFolder, { all });
   store.merged();
   if (!got) { scheduleRemoteSave(); return false; }
-  if (got.core && got.core.app && got.core.app !== 'sudachi') throw new Error('state.json on Drive is not Sudachi’s — kept your copy (backups are in its backups folder)');
+  if (got.core && got.core.app && got.core.app !== 'sudachi') throw new Error('state.json on Drive is not MyLibrary’s — kept your copy (backups are in its backups folder)');
   if (!got.changed.length) return false;
   const before = S(), remote = joinParts(got.core || {}, got.parts);
   const merged = mergeStates(before, remote);
@@ -329,7 +329,7 @@ function massDeleteSheet(before, lost) {
   const names = lost.slice(0, 5).map(id => M.shown(before.media[id])).join(', ');
   const { close } = sheet([h('h2', {}, `${lost.length} titles were removed on another device`),
     h('p', { class: 'small' }, `For example: ${names}${lost.length > 5 ? '…' : ''}.`),
-    h('p', { class: 'small muted' }, 'If that was you, keep it. If not (a mistake, or a device acting up), bring them back: they return on every device. A copy from just before is also kept on Drive in Sudachi’s backups.'),
+    h('p', { class: 'small muted' }, 'If that was you, keep it. If not (a mistake, or a device acting up), bring them back: they return on every device. A copy from just before is also kept on Drive in MyLibrary’s backups.'),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); const now = S(), back = { ...now, media: { ...now.media } }; for (const id of lost) back.media[id] = before.media[id]; store.replaceState(back, { bump: true, exact: now }); render(); toast(`${lost.length} titles brought back`, 'ok'); } }, 'Bring them back'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Keep them removed'))]);
 }
 const WATCH_KEY = 'sudachi.drive.watch';
@@ -342,7 +342,7 @@ function withDriveLock(fn, { wait = true } = {}) {
   return navigator.locks.request('sudachi-drive', wait ? {} : { ifAvailable: true }, (lock) => fn(!!lock));
 }
 async function refreshAll(manual, opts = {}) {
-  return withDriveLock((got) => { if (!got) { if (manual) toast('Another Sudachi window is syncing; this one shows its changes'); return; } return refreshAllInner(manual, opts); }, { wait: false });
+  return withDriveLock((got) => { if (!got) { if (manual) toast('Another MyLibrary window is syncing; this one shows its changes'); return; } return refreshAllInner(manual, opts); }, { wait: false });
 }
 // After a failed sync, try again soon and then less often (30 s, 2 min, 5 min, 15 min) instead of waiting for the next 5-minute tick.
 const RETRY = [30, 120, 300, 900];
@@ -354,7 +354,7 @@ function retryLater(problems) {
   rt.retryTimer = setTimeout(() => { if (rt.online && G.isSignedIn()) refreshAll(false); }, s * 1000);
 }
 async function refreshAllInner(manual, { full = false } = {}) {
-  if (!rt.online && manual) { toast('Offline — Sudachi syncs when you are back online'); return; }
+  if (!rt.online && manual) { toast('Offline — MyLibrary syncs when you are back online'); return; }
   if (!G.isSignedIn()) { if (manual) toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : S().settings.clientId ? 'Sign in to Google in Settings' : 'Add your Google client ID in Settings'); render(); return; }
   if (!rt.online) { if (manual) toast('You are offline'); return; }
   if (rt.syncing) { if (manual) toast('Already syncing…'); return; }   // one sync at a time
@@ -446,7 +446,7 @@ function offerMigration(citrus, source) {
   setTimeout(() => {
     const { close } = sheet([h('h2', {}, 'Bring your Library over from Citrus?'),
       h('p', { class: 'small' }, `Found in ${source}: ${MIG.describe(counts)}.`),
-      h('p', { class: 'small muted' }, 'Sudachi copies every title with its status, progress, reading log, quotes and dates, your yearly goals and what you dismissed, and owns them from now on. Ratings that came from IMDb, Goodreads, MyAnimeList or AniList become tiers by percentile; ratings you gave by hand stay yours. Nothing is deleted in Citrus. Anything you already changed here is kept: for each title the newest edit wins. A copy of your Sudachi data as it is now is kept on Drive first, and you can Undo.'),
+      h('p', { class: 'small muted' }, 'MyLibrary copies every title with its status, progress, reading log, quotes and dates, your yearly goals and what you dismissed, and owns them from now on. Ratings that came from IMDb, Goodreads, MyAnimeList or AniList become tiers by percentile; ratings you gave by hand stay yours. Nothing is deleted in Citrus. Anything you already changed here is kept: for each title the newest edit wins. A copy of your MyLibrary data as it is now is kept on Drive first, and you can Undo.'),
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); runMigration(citrus, source); } }, 'Bring it over'), h('button', { class: 'btn ghost', onClick: () => { close(); store.update(s => ({ ...s, migrated: { from: 'skipped', at: Date.now(), counts: {} } })); toast('Skipped. You can do it later in Settings › Backup and data.'); } }, 'Not now'))]);
   }, 300);
 }
@@ -565,7 +565,7 @@ async function backupsSheet() {
   let list = [];
   try { list = await G.listBackups(S().settings.driveFolder); } catch (e) { return toast(e.message, 'err'); }
   const { close } = sheet([h('h2', {}, 'Restore a daily backup'),
-    h('p', { class: 'small muted' }, 'Sudachi keeps one snapshot of your library per day on Drive (hub/sudachi/backups, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
+    h('p', { class: 'small muted' }, 'MyLibrary keeps one snapshot of your library per day on Drive (hub/sudachi/backups, newest 14). Restoring replaces this copy and syncs it to your other devices.'),
     list.length ? h('div', { class: 'list' }, ...list.map(b => h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'name' }, b.name.replace(/^state-|\.json$/g, '')), h('div', { class: 'meta' }, `${Math.max(1, Math.round(b.size / 1024))} KB`)),
       h('button', { class: 'btn sm', onClick: async () => { try { const j = await G.readBackup(b.id); close(); restoreSheet(j, { source: `Drive backup ${b.name}` }); } catch (e) { toast(e.message, 'err'); } } }, 'Restore')))) : h('div', { class: 'muted small' }, 'No backups yet — the first is made after today\'s sync.')]);
 }
@@ -584,7 +584,7 @@ function restoreSheet(json, { source = 'Backup file' } = {}) {
     h('div', { class: 'rs-cols' }, h('div', { class: 'card rs-in' }, h('div', { class: 'title' }, 'In the backup'), kv([['Saved', when(sm.savedAt)], ['Holds', describeCounts(sm.counts)]])), h('div', { class: 'card' }, h('div', { class: 'title' }, 'On this device now'), kv([['Saved', when(S().updatedAt)], ['Holds', describeCounts(cur?.counts)]]))),
     older ? h('div', { class: 'small late', style: { margin: '8px 0' } }, 'This backup is older than the data on this device.') : null,
     chk.dropped.length ? h('div', { class: 'card warn' }, h('div', { class: 'title' }, `Left out: ${chk.dropped.length} part${chk.dropped.length > 1 ? 's' : ''}`), h('div', { class: 'tiny' }, chk.dropped.slice(0, 8).join(' · '))) : null,
-    h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way Sudachi keeps a copy of your data as it is now, so you can undo.'),
+    h('p', { class: 'small muted' }, 'Replace puts the backup in place of everything here, then on your other devices. Merge keeps both: for each item the newest edit wins. Either way MyLibrary keeps a copy of your data as it is now, so you can undo.'),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn danger grow', onClick: () => { close(); applyRestore(chk.state, { merge: false }); } }, 'Replace everything'), h('button', { class: 'btn primary grow', onClick: () => { close(); applyRestore(chk.state, { merge: true }); } }, 'Merge into mine'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 function applyRestore(next, { merge = false } = {}) {
@@ -635,7 +635,7 @@ function customiseCard() {
 }
 function uiPicker() {
   const u = getUi(), opt = (id, name, note) => h('button', { class: `ui-opt ${u.ui === id ? 'sel' : ''}`, 'aria-pressed': u.ui === id ? 'true' : 'false', onClick: () => setUi({ ui: id }) }, h('span', { class: `ui-thumb ui-${id}` }, h('i'), h('i'), h('b', {}, 'Aa')), h('b', {}, name), h('small', {}, note));
-  return h('div', { class: 'ui-pick' }, h('div', { class: 'title' }, 'Interface on this device'), h('div', { class: 'ui-opts' }, opt('sudachi', 'Sudachi', 'Cyber Pop × Pop-punk, after dark'), opt('zine', 'Zine', 'the same on cream paper'), opt('arcade', 'Arcade', '8-bit, the family look'), opt('clean', 'Clean', 'calm and plain'), opt('paper', 'Paper', 'bright, for daylight')),
+  return h('div', { class: 'ui-pick' }, h('div', { class: 'title' }, 'Interface on this device'), h('div', { class: 'ui-opts' }, opt('sudachi', 'MyLibrary', 'Cyber Pop × Pop-punk, after dark'), opt('zine', 'Zine', 'the same on cream paper'), opt('arcade', 'Arcade', '8-bit, the family look'), opt('clean', 'Clean', 'calm and plain'), opt('paper', 'Paper', 'bright, for daylight')),
     h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 'small grow' }, 'Text size'), h('div', { class: 'seg ui-size' }, [['small', 'S'], ['normal', 'M'], ['large', 'L']].map(([k, l]) => h('button', { class: u.size === k ? 'active' : '', 'aria-label': `Text size ${k}`, 'aria-pressed': String(u.size === k), onClick: () => setUi({ size: k }) }, l)))));
 }
 /** Steam & MyAnimeList: the relay (an Apps Script web app on your own Google account). */
@@ -646,9 +646,9 @@ function relayCard() {
   const st = s.meta?.steam;
   const save = async (test) => { const u = url.value.trim(); if (u && !RL.validRelay(u)) return toast('That is not an Apps Script web app address (it ends in /exec)', 'err');
     store.update(x => M.setMeta(x, { relay: u, steam: { ...(x.meta?.steam || {}), id: sid.value.trim() }, mal: { ...(x.meta?.mal || {}), user: mal.value.trim() } }));
-    if (test && u) { try { const j = await RL.ping(u); toast(j?.app === 'sudachi-relay' ? `Relay works (v${j.v})${j.v < RL.RELAY_VERSION ? ': paste the new script' : ''}` : 'Something answered, but not the Sudachi relay', j?.app ? 'ok' : 'err'); } catch (e) { toast(e.message, 'err'); } } else toast('Saved', 'ok'); };
+    if (test && u) { try { const j = await RL.ping(u); toast(j?.app === 'sudachi-relay' ? `Relay works (v${j.v})${j.v < RL.RELAY_VERSION ? ': paste the new script' : ''}` : 'Something answered, but not the MyLibrary relay', j?.app ? 'ok' : 'err'); } catch (e) { toast(e.message, 'err'); } } else toast('Saved', 'ok'); };
   return h('div', { class: 'card relay' }, h('div', { class: 'title' }, 'Steam & MyAnimeList'),
-    h('div', { class: 'small muted' }, 'Steam and MyAnimeList don’t let web pages read them, so Sudachi uses a tiny relay you own: a free Google Apps Script on your Google account. Your Steam key stays inside it.'),
+    h('div', { class: 'small muted' }, 'Steam and MyAnimeList don’t let web pages read them, so MyLibrary uses a tiny relay you own: a free Google Apps Script on your Google account. Your Steam key stays inside it.'),
     h('details', { class: 'adv', open: !s.meta?.relay }, h('summary', { class: 'small' }, 'Set it up (about five minutes)'),
       h('ol', { class: 'small steps' },
         h('li', {}, 'Get a Steam Web API key at ', h('a', { href: 'https://steamcommunity.com/dev/apikey', target: '_blank', rel: 'noopener' }, 'steamcommunity.com/dev/apikey'), ' (domain: anything, e.g. sudachi). Skip if you only want MyAnimeList.'),
@@ -663,7 +663,7 @@ function relayCard() {
     h('div', { class: 'row wrap' }, h('button', { class: 'btn sm primary', onClick: () => save(true) }, 'Save & test'),
       s.meta?.relay && s.meta?.steam?.id ? h('button', { class: 'btn sm', onClick: async (e) => { e.target.disabled = true; try { await IU.steamSync(sid.value.trim()); } catch (err) { toast(err.message, 'err'); } e.target.disabled = false; } }, '🎮 Sync Steam now') : null,
       s.meta?.relay && s.meta?.mal?.user ? h('button', { class: 'btn sm', onClick: () => IU.importSheet('mal') }, '🍥 Import MyAnimeList') : null),
-    st?.at ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, `Steam last synced ${new Date(st.at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · then every 6 hours while Sudachi syncs.`) : null);
+    st?.at ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, `Steam last synced ${new Date(st.at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · then every 6 hours while MyLibrary syncs.`) : null);
 }
 function goalsCard() {
   const s = S(), g = s.meta?.goals || {}, aims = rt.hub.goals?.aims || [], links = s.meta?.goalAims || {}, y = new Date().getFullYear();
@@ -677,9 +677,9 @@ function goalsCard() {
 const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString('en-GB'); };
 function cloudState() {
   const s = S(), signed = G.isSignedIn(), waiting = rt.saveDirty, probs = rt.lastProblems || [];
-  if (!s.settings.clientId || (!signed && !G.wasSignedIn())) return { tone: 'off', head: 'Only on this device', sub: 'Sign in with Google to keep a copy on your Drive and use Sudachi on other devices.' };
-  if (!signed) return { tone: 'warn', head: 'Google needs a tap', sub: 'Everything is safe on this device. Tap Reconnect and Sudachi saves to Drive again.' };
-  if (!rt.online) return { tone: 'warn', head: waiting ? 'Saved on this device, waiting for a connection' : 'Offline', sub: 'Sudachi saves to Drive by itself when you are back online.' };
+  if (!s.settings.clientId || (!signed && !G.wasSignedIn())) return { tone: 'off', head: 'Only on this device', sub: 'Sign in with Google to keep a copy on your Drive and use MyLibrary on other devices.' };
+  if (!signed) return { tone: 'warn', head: 'Google needs a tap', sub: 'Everything is safe on this device. Tap Reconnect and MyLibrary saves to Drive again.' };
+  if (!rt.online) return { tone: 'warn', head: waiting ? 'Saved on this device, waiting for a connection' : 'Offline', sub: 'MyLibrary saves to Drive by itself when you are back online.' };
   if (rt.syncing) return { tone: 'busy', head: 'Saving to Drive…', sub: '' };
   if (probs.length) return { tone: 'bad', head: 'Not saved to Drive yet', sub: `${probs[0].replace(/^\w+: /, '')}${rt.nextRetry ? ` Trying again ${Math.max(1, Math.round((rt.nextRetry - Date.now()) / 60000))} min from now.` : ''} Nothing is lost: it is all on this device.` };
   if (waiting) return { tone: 'busy', head: 'A change is waiting to be saved', sub: 'It goes to Drive within a few seconds.' };
@@ -692,7 +692,7 @@ function cloudCard() {
     h('div', { class: 'cl-head' }, h('span', { class: 'cl-dot' }), h('div', {}, h('div', { class: 'cl-h' }, c.head), c.sub ? h('div', { class: 'small muted' }, c.sub) : null)),
     h('div', { class: 'cl-rows' },
       row(store.persistence.ok, 'On this device', store.persistence.ok ? `${n.toLocaleString('en')} titles · ${dv.idb ? 'safe copy kept twice' : 'browser storage'} · ${Math.max(1, Math.round((store.device.bytes || store.persistence.bytes || JSON.stringify(s).length * 2) / 1024)).toLocaleString('en')} KB` : store.persistence.lastError),
-      row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'Sudachi’s folder found by its tag' : 'Sudachi’s folder'} · 17 small files, only the changed ones are sent` : 'not connected'),
+      row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'MyLibrary’s folder found by its tag' : 'MyLibrary’s folder'} · 17 small files, only the changed ones are sent` : 'not connected'),
       row(G.isSignedIn() ? true : null, 'Backups', G.isSignedIn() ? 'one a day on Drive (the last 14), and one before every big change' : 'download one below'),
       row(true, 'Two devices at once', 'changes merge title by title; nothing is overwritten')),
     h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '↻ Save & check now') : null, G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Download a copy')));
@@ -728,7 +728,7 @@ function renderMore() {
   const out = [h('h1', {}, 'Settings'), cloudCard(), h('div', { class: 'card' }, uiPicker()), customiseCard(), relayCard(), goalsCard()];
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
-    h('div', { class: 'small muted' }, 'Drive keeps Sudachi in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Mandarin for the picks, and your aims from Citrus Plan.'),
+    h('div', { class: 'small muted' }, 'Drive keeps MyLibrary in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Mandarin for the picks, and your aims from Citrus Plan.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } if (!G.ready() || cid.value.trim() !== s.settings.clientId) await G.init(cid.value.trim() || s.settings.clientId); await G.signIn({ renew: G.wasSignedIn() }); toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
       signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null,
@@ -736,9 +736,9 @@ function renderMore() {
     signed ? h('div', { class: 'small muted', style: { marginTop: '8px' } }, `${s.google.email || 'signed in'}${s.google.lastSync ? ` · last sync ${new Date(s.google.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`) : null,
     h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Advanced'), h('div', { class: 'field' }, h('label', {}, 'OAuth client ID (the one Google Cloud client all your apps share)'), cid, h('div', { class: 'tiny dim' }, 'Only the client ID, never the secret. This site must be in the client’s "Authorised JavaScript origins".')),
       h('button', { class: 'btn sm', onClick: async () => { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); try { await G.init(cid.value.trim()); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'err'); } } }, 'Save ID'),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for Sudachi anyway? Mandarin's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. Sudachi keeps its files in My Apps/hub/sudachi/.')))));
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for MyLibrary anyway? Mandarin's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. MyLibrary keeps its files in My Apps/hub/sudachi/.')))));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
-    h('div', { class: 'small muted' }, 'Sudachi owns all your media: titles, statuses, tiers, progress, the backlog and your yearly goals. It writes hub/sudachi/status.json (what Citrus shows: this week’s counts, what you are on, one pick for today; titles only, never your notes). It reads Mandarin’s shifts and the aims in Citrus Plan, and never writes into another app’s files.'),
+    h('div', { class: 'small muted' }, 'MyLibrary owns all your media: titles, statuses, tiers, progress, the backlog and your yearly goals. It writes hub/sudachi/status.json (what Citrus shows: this week’s counts, what you are on, one pick for today; titles only, never your notes). It reads Mandarin’s shifts and the aims in Citrus Plan, and never writes into another app’s files.'),
     R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}. The picks treat every day as unknown until then.` : 'Shifts: sign in to read them from Mandarin.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🍊 Open Mandarin'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
@@ -747,11 +747,11 @@ function renderMore() {
       CZ.custom(s).look.covers ? h('button', { class: 'btn', title: 'Look for covers for every title without one', onClick: () => { const n = CV.needing(S()).length; if (!n) return toast('Every title has a cover (or was tried this month)'); ctx.findCovers(); toast(`Looking for ${n} cover${n === 1 ? '' : 's'} in the background`, 'ok'); } }, '🖼 Find covers') : null,
       M.needsEnglish(s).length ? h('button', { class: 'btn', onClick: () => IU.englishOffer() }, `🌐 English titles (${M.needsEnglish(s).length})`) : null,
       h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A Sudachi backup, or a Citrus backup to bring the Library over', onClick: () => inp.click() }, '⬆ Restore')); })(),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A MyLibrary backup, or a Citrus backup to bring the Library over', onClick: () => inp.click() }, '⬆ Restore')); })(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, '↶ Undo restore') : null,
       signed ? h('button', { class: 'btn', onClick: migrateNow }, '🍊 Bring the Library over from Citrus') : null,
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
-    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `Sudachi ${VERSION} · your library lives in this browser and your own Google Drive.`)));
+    h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `MyLibrary ${VERSION} · your library lives in this browser and your own Google Drive.`)));
   out.push(diagnosticsCard());
   return out;
 }
@@ -759,8 +759,8 @@ function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 
 const ownKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('sudachi.')) out.push(k); } } catch {} return out; };
 function eraseSheet() {
   const signed = G.isSignedIn() || G.wasSignedIn();
-  const { close } = sheet([h('h2', {}, 'Erase Sudachi on this device?'),
-    h('p', { class: 'small' }, `This removes Sudachi's data from this browser only: your library, settings and the interface choice (${ownKeys().length} saved items).`),
+  const { close } = sheet([h('h2', {}, 'Erase MyLibrary on this device?'),
+    h('p', { class: 'small' }, `This removes MyLibrary's data from this browser only: your library, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }

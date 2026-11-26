@@ -17,7 +17,7 @@ export function flagsEl(flags, onChange) {
   const b = (on, label, title, fn) => h('button', { type: 'button', class: `flag ${on ? 'on' : ''}`, 'aria-pressed': String(on), title, onClick: fn }, label);
   const box = h('div', { class: 'flags' });
   const paint = () => box.replaceChildren(
-    b(f.comfort, '♥ Comfort', 'A comfort pick: Sudachi offers it after nights', () => { f.comfort = !f.comfort; onChange({ ...f }); paint(); }),
+    b(f.comfort, '♥ Comfort', 'A comfort pick: MyLibrary offers it after nights', () => { f.comfort = !f.comfort; onChange({ ...f }); paint(); }),
     b(f.rewatch, '↻ Again-able', 'Would watch / read / play it again', () => { f.rewatch = !f.rewatch; onChange({ ...f }); paint(); }),
     h('span', { class: 'flag-rec' }, h('span', { class: 'tiny dim' }, 'Recommend?'), b(f.recommend === 'yes', '👍', 'Would recommend', () => { f.recommend = f.recommend === 'yes' ? '' : 'yes'; onChange({ ...f }); paint(); }), b(f.recommend === 'no', '👎', 'Would not recommend', () => { f.recommend = f.recommend === 'no' ? '' : 'no'; onChange({ ...f }); paint(); })));
   paint(); return box;
@@ -146,7 +146,7 @@ export function editSheet(id) {
   const { close } = ctx.sheet([h('h2', {}, 'Edit details'),
     field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; })),
     field('Status', pick(Object.entries(M.STATUS), status, (v) => { status = v; })),
-    field('Title', f.title), h('div', { class: 'grid2' }, field('Original-language title', f.orig), field('English title', f.en)), h('div', { class: 'tiny dim' }, 'With both, Sudachi shows “Original (English)”.'),
+    field('Title', f.title), h('div', { class: 'grid2' }, field('Original-language title', f.orig), field('English title', f.en)), h('div', { class: 'tiny dim' }, 'With both, MyLibrary shows “Original (English)”.'),
     field('By', f.creator), h('div', { class: 'grid2' }, field('Year', f.year), field(m.kind === 'game' ? 'Hours played (Steam fills it)' : m.kind === 'album' ? 'Tracks' : 'Episodes / pages / chapters', f.total)),
     h('div', { class: 'grid2' }, field(m.kind === 'movie' || m.kind === 'album' ? 'Running time (min)' : 'Minutes per episode', f.runtime), field('Hours to finish (games)', f.length)),
     h('div', { class: 'grid2' }, field('Started', f.startedAt), field('Finished', f.finishedAt)),

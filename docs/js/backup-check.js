@@ -14,9 +14,9 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
  * ok is false (and state null) only when nothing usable is in it; otherwise bad records are dropped and listed.
  */
 export function checkBackup(json) {
-  if (!isObj(json)) return { ok: false, error: 'This is not a Sudachi backup (no data in it).', state: null, dropped: [], summary: null };
-  if (json.app && json.app !== 'sudachi') return { ok: false, error: `This is a backup of ${String(json.app).slice(0, 20)}, not Sudachi. To bring the Library over from Citrus, use Settings › Backup and data › Bring the Library over.`, state: null, dropped: [], summary: null };
-  if (!isObj(json.media)) return { ok: false, error: 'This is not a Sudachi backup: it has no library in it.', state: null, dropped: [], summary: null };
+  if (!isObj(json)) return { ok: false, error: 'This is not a MyLibrary backup (no data in it).', state: null, dropped: [], summary: null };
+  if (json.app && json.app !== 'sudachi') return { ok: false, error: `This is a backup of ${String(json.app).slice(0, 20)}, not MyLibrary. To bring the Library over from Citrus, use Settings › Backup and data › Bring the Library over.`, state: null, dropped: [], summary: null };
+  if (!isObj(json.media)) return { ok: false, error: 'This is not a MyLibrary backup: it has no library in it.', state: null, dropped: [], summary: null };
   const s = JSON.parse(JSON.stringify(json)), dropped = [];
   for (const k of MAPS) {
     if (!(k in s)) continue;
@@ -28,7 +28,7 @@ export function checkBackup(json) {
   if ('outbox' in s && !Array.isArray(s.outbox)) delete s.outbox;
   // only what Sudachi owns comes in: rotas, goals, journal and the rest stay with their own app
   const foreign = Object.keys(s).filter(k => !OWN.has(k)); for (const k of foreign) delete s[k];
-  if (foreign.length) dropped.push(`not Sudachi's: ${foreign.slice(0, 6).join(', ')}${foreign.length > 6 ? '…' : ''}`);
+  if (foreign.length) dropped.push(`not MyLibrary's: ${foreign.slice(0, 6).join(', ')}${foreign.length > 6 ? '…' : ''}`);
   for (const k of ['settings', 'meta', 'google']) if (k in s && !isObj(s[k])) { delete s[k]; dropped.push(`${k} (unreadable)`); }
   const n = (k) => isObj(s[k]) ? Object.keys(s[k]).length : 0;
   const vals = isObj(s.media) ? Object.values(s.media) : [], k = (f) => vals.filter(f).length;

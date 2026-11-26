@@ -58,7 +58,7 @@ function sourceSheet(id) {
       h('div', { class: 'row wrap sh-foot' }, simklBtn()));
   } else if (id === 'mal') {
     const user = h('input', { type: 'text', value: S().meta?.mal?.user || '', placeholder: 'Your MyAnimeList username', 'aria-label': 'MyAnimeList username', autocomplete: 'off' });
-    parts.push(h('h2', {}, '🍥 MyAnimeList'), h('div', { class: 'small muted' }, 'Straight from your list, no file needed: Sudachi asks your relay, which reads your public anime and manga lists.'),
+    parts.push(h('h2', {}, '🍥 MyAnimeList'), h('div', { class: 'small muted' }, 'Straight from your list, no file needed: MyLibrary asks your relay, which reads your public anime and manga lists.'),
       field('Username', user),
       relayUrl() ? h('button', { class: 'btn primary', onClick: async (e) => { const u = user.value.trim(); if (!u) return toast('Your username first', 'err'); e.target.disabled = true; e.target.textContent = 'Reading your lists…'; try { const j = await RL.mal(relayUrl(), u); up(s => M.setMeta(s, { mal: { ...(s.meta?.mal || {}), user: u, at: Date.now() } })); const r = M.parseMALList(j.mal); if (r.error) throw new Error(r.error); preview(r, `${u} on MyAnimeList`, { sync: true }); } catch (err) { toast(err.message, 'err'); e.target.disabled = false; e.target.textContent = 'Import from MyAnimeList'; } } }, 'Import from MyAnimeList')
         : h('div', { class: 'card warn small' }, 'Set up the relay first (Settings › Steam & MyAnimeList, about five minutes). Or use the export file below.', h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onClick: () => ctx.go('more', 'relay') }, 'Set it up')),
@@ -99,7 +99,7 @@ function preview(r, name, opts = {}) {
   let sync = !!opts.sync;
   const kinds = sm.kinds.map(([k, n]) => `${M.kindOf(k).emoji} ${n}`).join(' · ');
   const rows = [['Rows', `${sm.n.toLocaleString('en')} (${kinds})`], ['Finished', `${sm.done}${sm.undated ? ` (${sm.undated} without a date: kept undated)` : ''}`], sm.doing && ['On the go', sm.doing], sm.planned && ['Backlog', sm.planned], sm.paused && ['On hold', sm.paused], sm.dropped && ['Dropped', sm.dropped],
-    sm.rated && ['Rated', `${sm.rated}: they become tiers by percentile`], sm.from && ['Dates', `${fmtDate(fromKey(sm.from))} → ${fmtDate(fromKey(sm.to))}`], ['Already in Sudachi', `${already} (filled in, your own tiers and statuses kept)`]].filter(Boolean);
+    sm.rated && ['Rated', `${sm.rated}: they become tiers by percentile`], sm.from && ['Dates', `${fmtDate(fromKey(sm.from))} → ${fmtDate(fromKey(sm.to))}`], ['Already in MyLibrary', `${already} (filled in, your own tiers and statuses kept)`]].filter(Boolean);
   const { close } = ctx.sheet([h('h2', {}, `Import from ${r.source}?`), h('div', { class: 'small muted' }, name),
     h('div', { class: 'kv', style: { marginTop: '10px' } }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))])),
     h('div', { class: 'imp-sample' }, ...r.items.slice(0, 6).map(i => h('div', { class: 'tiny' }, `${M.kindOf(i.kind).emoji} ${i.orig && i.en ? M.composeTitle(i.orig, i.en) : i.title} · ${M.statusWord(i.kind, i.status)}${i.srcRating ? ` · ${i.srcRating}${i.srcScale === 5 ? '★' : `/${i.srcScale}`}` : ''}`))),
@@ -110,6 +110,6 @@ function preview(r, name, opts = {}) {
 /** Films imported under their original title: look the English ones up (Wikidata) so they show as "Original (English)". */
 export function englishOffer() {
   const n = M.needsEnglish(S()).length; if (!n) return toast('All films already checked');
-  const bar = h('div', { class: 'pbar' }, h('i', { style: { width: '0%' } })), msg = h('div', { class: 'small muted' }, `${plural(n, 'film')} from IMDb have only their original title. Sudachi can look up the English titles on Wikidata (free) and show them as “Original (English)” when they differ.`);
+  const bar = h('div', { class: 'pbar' }, h('i', { style: { width: '0%' } })), msg = h('div', { class: 'small muted' }, `${plural(n, 'film')} from IMDb have only their original title. MyLibrary can look up the English titles on Wikidata (free) and show them as “Original (English)” when they differ.`);
   const { close } = ctx.sheet([h('h2', {}, 'English titles'), msg, bar, h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: async (e) => { e.target.disabled = true; try { const ids = M.needsEnglish(S()).map(m => m.extId); const res = await M.fetchEnglishTitles(ids, { onProgress: (a, b) => { bar.firstChild.style.width = `${Math.round(a / b * 100)}%`; } }); const before = S(), r = M.applyEnglish(S(), res); up(() => r.state); close(); undoToast(`${plural(r.named, 'English title')} added`, before); } catch (err) { toast(err.message, 'err'); e.target.disabled = false; } } }, 'Look them up'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Not now'))]);
 }

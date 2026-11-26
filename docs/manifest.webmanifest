@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Sudachi",
-  "short_name": "Sudachi",
+  "name": "MyLibrary",
+  "short_name": "MyLibrary",
   "description": "Your media logger: books, comics & manga, games, anime, films and series. A shelf for what you're on, picks planned around your shifts, your own S–F tiers, and every month and year in review. The library of the citrus family.",
   "start_url": "./index.html",
   "scope": "./",

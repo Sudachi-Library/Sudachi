@@ -381,7 +381,7 @@ function parseSimklCSV(rows) {
     return { kind, title: title.trim().slice(0, 200), year: +g(r, 'Year') || 0, status, srcRating: Math.max(0, Math.min(10, +g(r, 'Rating', 'User Rating') || 0)), srcScale: 10, src: 'simkl', extId: g(r, 'SIMKL_ID'),
       ...(kind === 'anime' && g(r, 'MAL', 'MAL_ID') ? { malId: g(r, 'MAL', 'MAL_ID') } : {}), finishedAt: status === 'done' ? dateKeyOf(g(r, 'WatchedDate', 'Watched Date', 'LastWatchedAt')) : '' };
   }).filter(Boolean);
-  return items.length ? { source: 'Simkl', items } : { error: 'That Simkl file has no rows Sudachi can read.' };
+  return items.length ? { source: 'Simkl', items } : { error: 'That Simkl file has no rows MyLibrary can read.' };
 }
 const steamCover = (id) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
 /** One owned game → a record. Steam says what you own and how long you played, not whether you finished:
@@ -466,7 +466,7 @@ export function statsOf(s, kinds, { year = '' } = {}, now = new Date()) {
 }
 /** Plain-language read-outs of your taste: patterns, not just numbers. */
 export function feedbackOf(s, kinds, now = new Date()) {
-  const st = statsOf(s, kinds, {}, now), out = []; if (st.ratedN < 5) return ['Rate five or more finished things and Sudachi will start telling you what it notices.'];
+  const st = statsOf(s, kinds, {}, now), out = []; if (st.ratedN < 5) return ['Rate five or more finished things and MyLibrary will start telling you what it notices.'];
   const rated = listOf(s, kinds).filter(m => m.status === 'done' && m.score), high = rated.filter(m => m.score >= 8.5).length / rated.length, low = rated.filter(m => m.score <= 6).length / rated.length;
   out.push(high > 0.5 ? `Generous: ${Math.round(high * 100)}% of your scores are A or better. An S from you is rare, keep it that way.` : low > 0.4 ? `Tough crowd: ${Math.round(low * 100)}% of your scores are C or lower.` : `Your tiers are balanced, centred on ${st.avg.toFixed(1)}.`);
   if (st.genreAvg.length > 1) { const hi = st.genreAvg[0], lo = st.genreAvg[st.genreAvg.length - 1]; out.push(`${hi[0]} is where you’re happiest (avg ${hi[1].toFixed(1)} over ${hi[2]}).${hi[1] - lo[1] >= 1 ? ` ${lo[0]} lets you down most (avg ${lo[1].toFixed(1)}).` : ''}`); }

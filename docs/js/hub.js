@@ -29,7 +29,7 @@ export function buildStatus(s, now = new Date()) {
   const pending = old.slice(0, 6).map(m => `Still on ${M.shown(m)}? (${m.idle} days)`);
   const base = SITE_URL;
   const actions = [
-    { id: 'today', label: 'Today in Sudachi', url: `${base}#today`, icon: '🟢' },
+    { id: 'today', label: 'Today in MyLibrary', url: `${base}#today`, icon: '🟢' },
     { id: 'log', label: 'Log something', url: `${base}?do=log`, icon: '✚', minutes: 1 },
     { id: 'shelf', label: 'On the shelf', url: `${base}?do=shelf`, icon: '📚', minutes: 1 },
     { id: 'backlog', label: 'Backlog', url: `${base}?do=backlog`, icon: '🗂', minutes: 2 },
@@ -37,7 +37,7 @@ export function buildStatus(s, now = new Date()) {
     { id: 'review', label: 'Month in review', url: `${base}?do=review`, icon: '✦', minutes: 3 },
   ];
   return {
-    app: 'sudachi', title: 'Sudachi', icon: '🟢', color: '#b8f03c', url: base, contract: CONTRACT,
+    app: 'sudachi', title: 'MyLibrary', icon: '🟢', color: '#b8f03c', url: base, contract: CONTRACT,
     updatedAt: now.toISOString(),
     summary,
     today: { date: t, done: (wk.days?.has?.(t)) || false },

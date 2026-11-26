@@ -30,7 +30,7 @@ export function plusMenu() {
 function pickCard(res) {
   const { day, picks } = res, p = picks[rt.pickAt % Math.max(1, picks.length)];
   const chip = h('span', { class: `daychip d-${day.kind}` }, day.label);
-  if (!p) return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, chip), h('div', { class: 'big' }, 'Nothing to pick yet'), h('div', { class: 'small muted' }, 'Add a few things to your backlog or the shelf, and Sudachi will choose one for your day.'));
+  if (!p) return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, chip), h('div', { class: 'big' }, 'Nothing to pick yet'), h('div', { class: 'small muted' }, 'Add a few things to your backlog or the shelf, and MyLibrary will choose one for your day.'));
   const m = S().media[p.id];
   return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, sticker('Pick for today', 'pink')),   // the kind of day is in the header now
     h('div', { class: 'pk-body' }, coverEl(m, 'md'), h('div', { class: 'grow' }, h('div', { class: 'pk-t' }, p.title), h('div', { class: 'small muted' }, p.why), h('div', { class: 'row wrap pk-meta' }, h('span', { class: 'chip' }, `⏱ ${p.label}`), tierBadge(m.score, { auto: m.auto, src: m.src }), progressText(m) ? h('span', { class: 'tiny dim' }, progressText(m)) : null))),
@@ -123,7 +123,7 @@ function discoverRow() {
   return row('Discover', cached.filter(x => !dismissed.includes(x.key)).map((sg, i) => posterCard(fake(sg, i), { sub: sg.reason, onClick: () => window.open(sg.item.extId && sg.item.src === 'anilist' ? `https://anilist.co/${sg.item.kind === 'manga' ? 'manga' : 'anime'}/${sg.item.extId}` : sg.item.extId?.startsWith?.('/works/') ? `https://openlibrary.org${sg.item.extId}` : `https://www.google.com/search?q=${encodeURIComponent(sg.item.title)}`, '_blank', 'noopener'), extra: h('div', { class: 'pc-acts' }, add(sg), skip(sg)) })), { sub: 'beyond your backlog', more: { label: rt.discBusy ? '…' : '↻', run: load } });
 }
 function welcome() {
-  return h('div', { class: 'card hero welcome' }, sticker('Hey, it’s Sudachi', 'pink'), h('div', { class: 'big' }, 'Your shelf is empty'), h('div', { class: 'small muted' }, 'Bring your library in, or start fresh: log what you finish, keep a backlog, and get a pick for every kind of day.'),
+  return h('div', { class: 'card hero welcome' }, sticker('Hey, it’s MyLibrary', 'pink'), h('div', { class: 'big' }, 'Your shelf is empty'), h('div', { class: 'small muted' }, 'Bring your library in, or start fresh: log what you finish, keep a backlog, and get a pick for every kind of day.'),
     h('div', { class: 'row wrap', style: { marginTop: '12px' } }, ctx.signedIn() ? h('button', { class: 'btn primary', onClick: () => ctx.migrateNow() }, '🍊 Bring the Library from Citrus') : null, h('button', { class: 'btn', onClick: () => ctx.importSheet() }, '⇣ Import (IMDb, Goodreads, MAL, Steam)'), h('button', { class: 'btn', onClick: () => addSheet() }, '＋ Add one'), h('button', { class: 'btn', onClick: () => ctx.go('backlog', 'dump') }, '🧠 Brain dump')));
 }
 export function renderToday() {

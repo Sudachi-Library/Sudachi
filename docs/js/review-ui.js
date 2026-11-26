@@ -59,7 +59,7 @@ export function posterCanvas(r, size = 1080) {
     g.fillText(line, -w / 2 + 16, y); g.restore();
   });
   g.fillStyle = '#21d4fd'; g.font = font(700, size * 0.03); g.fillText(r.genres.slice(0, 3).map(x => x[0]).join(' · ') || 'a year of good stuff', W * 0.07, H * 0.93);
-  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, size * 0.022); g.fillText('made with Sudachi · the citrus family', W * 0.07, H * 0.965);
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.font = font(600, size * 0.022); g.fillText('made with MyLibrary · the citrus family', W * 0.07, H * 0.965);
   return c;
 }
 function savePoster(r) {

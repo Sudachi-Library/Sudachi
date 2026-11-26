@@ -193,7 +193,7 @@ const SAFE = /^(GET|HEAD|PATCH|PUT|DELETE)$/i;
 /** Authenticated fetch: retries what can be retried, plain-word errors, a 401 asks for a tap. `raw` returns bytes. */
 async function gfetch(url, opts = {}) {
   if (!isSignedIn()) { if (wasSignedIn()) auth.needsSignIn = true; throw new GoogleError(wasSignedIn() ? 'Google needs a tap to reconnect.' : 'Not signed in to Google.', { status: 401, auth: true }); }
-  if (navigator.onLine === false) throw new GoogleError('You\'re offline — nothing is lost; Sudachi syncs when you\'re back.', { network: true, retryable: true });
+  if (navigator.onLine === false) throw new GoogleError('You\'re offline — nothing is lost; MyLibrary syncs when you\'re back.', { network: true, retryable: true });
   const method = opts.method || 'GET';
   let res, msg = '';
   for (let attempt = 0; ; attempt++) {
@@ -206,7 +206,7 @@ async function gfetch(url, opts = {}) {
       clearTimeout(timer); if (e?.name === 'AbortError') stats.timeouts = (stats.timeouts || 0) + 1;
       // a dropped connection: repeat requests that are safe to send twice, for ~25 s
       if ((SAFE.test(method) || opts.retrySafe) && attempt < 5) { stats.retries++; await backoff(attempt); continue; }
-      fail(e?.name === 'AbortError' ? 'Timed out' : 'Network error'); throw new GoogleError(e?.name === 'AbortError' ? 'Google took too long to answer — Sudachi tries again shortly.' : 'Google couldn\'t be reached — the connection dropped.', { network: true, retryable: true });
+      fail(e?.name === 'AbortError' ? 'Timed out' : 'Network error'); throw new GoogleError(e?.name === 'AbortError' ? 'Google took too long to answer — MyLibrary tries again shortly.' : 'Google couldn\'t be reached — the connection dropped.', { network: true, retryable: true });
     }
     clearTimeout(timer);
     msg = '';
@@ -224,7 +224,7 @@ async function gfetch(url, opts = {}) {
   if (!msg) { try { msg = (await res.clone().json())?.error?.message || ''; } catch {} }
   if (res.status === 401 || (res.status === 403 && /insufficient|scope/i.test(msg))) { expireToken(); fail('Sign-in expired'); throw new GoogleError('Google needs a tap to reconnect.', { status: res.status, auth: true }); }
   fail(`${res.status} ${msg.trim() || res.statusText}`);
-  throw new GoogleError(res.status === 404 ? 'Not found on Drive.' : res.status >= 500 || res.status === 429 ? `Google is busy (${res.status}) — Sudachi tries again later.` : `Google ${res.status}: ${msg.trim() || res.statusText}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
+  throw new GoogleError(res.status === 404 ? 'Not found on Drive.' : res.status >= 500 || res.status === 429 ? `Google is busy (${res.status}) — MyLibrary tries again later.` : `Google ${res.status}: ${msg.trim() || res.statusText}`, { status: res.status, retryable: res.status >= 500 || res.status === 429 });
 }
 function fail(m) { stats.errors++; stats.lastError = m; stats.lastErrorAt = Date.now(); }
 

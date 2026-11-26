@@ -8,8 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Sudachi</title>
-<meta name="description" content="Sudachi: your media logger. Books, comics and manga, games, anime, films and series — a shelf for what you're on, picks planned around your shifts, your own S–F tiers, and a month and year in review.">
+<title>MyLibrary</title>
+<meta name="description" content="MyLibrary: your media logger. Books, comics and manga, games, anime, films and series — a shelf for what you're on, picks planned around your shifts, your own S–F tiers, and a month and year in review.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -21,7 +21,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="rind" cx="16" cy="16" r="14.5"/><circle class="flesh" cx="16" cy="16" r="11.5"/><g class="pith"><path d="M16 16V4.5M16 16L25.96 10.25M16 16L6.04 21.75M16 16L6.04 10.25"/></g><g class="disc"><path class="rind2" d="M16 16L28.56 23.25A14.5 14.5 0 0 1 16 30.5Z"/><path class="seg" d="M16 16L26.13 21.85A11.7 11.7 0 0 1 16 27.7Z"/><path class="groove" d="M22.06 19.5A7 7 0 0 1 16 23M24.23 20.75A9.5 9.5 0 0 1 16 25.5"/></g><circle class="core" cx="16" cy="16" r="1.8"/></svg>Sudachi</div>
+  <div class="brand"><svg class="mark" viewBox="0 0 140 140" aria-hidden="true"><rect width="140" height="140" rx="30" fill="#8fdc5e"/><rect x="28" y="32" width="22" height="78" rx="4" fill="#14241b"/><rect x="90" y="32" width="22" height="78" rx="4" fill="#14241b"/><path d="M28 46H50M90 46H112" stroke="#8fdc5e" stroke-width="3" fill="none"/><g class="disc"><circle cx="70" cy="60" r="17" fill="#2f7d16"/><circle cx="70" cy="60" r="11" fill="none" stroke="#b9ec93" stroke-width="1.2"/><path d="M70 46 A14 14 0 0 1 82 53" stroke="#e8f9dc" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="70" cy="60" r="3.5" fill="#e8f9dc"/></g><rect x="54" y="74" width="32" height="36" rx="3" fill="#e8f9dc"/><path d="M60 86H80" stroke="#8fdc5e" stroke-width="2" fill="none"/><path d="M70 44 C62 34, 66 22, 82 18 C84 32, 80 40, 70 44 Z" fill="#14241b"/><path d="M70 44 C66 38, 58 34, 50 34 C52 42, 60 46, 70 44 Z" fill="#2f7d16"/><path d="M22 116H118" stroke="#14241b" stroke-width="4" stroke-linecap="round" fill="none"/></svg>MyLibrary</div>
   <span class="page-title" id="pageTitle" aria-hidden="true"></span>
   <span class="sync" id="syncDot" title="Google sync"></span>
   <span class="small muted" id="syncText"></span>
@@ -41,7 +41,7 @@
 </main>
 <aside class="board" id="board" aria-label="Board"></aside>
 <nav class="tabs" id="tabs" aria-label="Sections">
-  <svg class="mark rail-mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="rind" cx="16" cy="16" r="14.5"/><circle class="flesh" cx="16" cy="16" r="11.5"/><g class="pith"><path d="M16 16V4.5M16 16L25.96 10.25M16 16L6.04 21.75M16 16L6.04 10.25"/></g><g class="disc"><path class="rind2" d="M16 16L28.56 23.25A14.5 14.5 0 0 1 16 30.5Z"/><path class="seg" d="M16 16L26.13 21.85A11.7 11.7 0 0 1 16 27.7Z"/><path class="groove" d="M22.06 19.5A7 7 0 0 1 16 23M24.23 20.75A9.5 9.5 0 0 1 16 25.5"/></g><circle class="core" cx="16" cy="16" r="1.8"/></svg>
+  <svg class="mark rail-mark" viewBox="0 0 140 140" aria-hidden="true"><rect width="140" height="140" rx="30" fill="#8fdc5e"/><rect x="28" y="32" width="22" height="78" rx="4" fill="#14241b"/><rect x="90" y="32" width="22" height="78" rx="4" fill="#14241b"/><path d="M28 46H50M90 46H112" stroke="#8fdc5e" stroke-width="3" fill="none"/><g class="disc"><circle cx="70" cy="60" r="17" fill="#2f7d16"/><circle cx="70" cy="60" r="11" fill="none" stroke="#b9ec93" stroke-width="1.2"/><path d="M70 46 A14 14 0 0 1 82 53" stroke="#e8f9dc" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="70" cy="60" r="3.5" fill="#e8f9dc"/></g><rect x="54" y="74" width="32" height="36" rx="3" fill="#e8f9dc"/><path d="M60 86H80" stroke="#8fdc5e" stroke-width="2" fill="none"/><path d="M70 44 C62 34, 66 22, 82 18 C84 32, 80 40, 70 44 Z" fill="#14241b"/><path d="M70 44 C66 38, 58 34, 50 34 C52 42, 60 46, 70 44 Z" fill="#2f7d16"/><path d="M22 116H118" stroke="#14241b" stroke-width="4" stroke-linecap="round" fill="none"/></svg>
   <button data-view="today"><svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z"/></svg>Today</button>
   <button data-view="library"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.5-.8 2.4 15.3-3.6.7z"/></svg>Library</button>
   <button data-view="backlog"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h11M4 17h7"/><path d="M18 14v6M15 17h6"/></svg>Backlog</button>
