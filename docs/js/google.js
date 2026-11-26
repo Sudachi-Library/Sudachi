@@ -81,6 +81,7 @@ export async function init(id) {
   return true;
 }
 function setupClient() {
+  if (!window.google?.accounts?.oauth2) throw new GoogleError('Google sign-in did not load. Are you online?', { retryable: true, network: true });
   tokenClient = window.google.accounts.oauth2.initTokenClient({
     client_id: clientId, scope: SCOPES, include_granted_scopes: true,
     callback: async (r) => {

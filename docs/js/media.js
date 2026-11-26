@@ -23,7 +23,7 @@ const HEAR = (k) => k === 'album';
 export const statusWord = (kind, st) => ({ planned: READ(kind) ? 'Want to read' : HEAR(kind) ? 'Want to hear' : kind === 'game' ? 'Backlog' : 'Want to watch', doing: READ(kind) ? 'Reading' : HEAR(kind) ? 'Listening' : kind === 'game' ? 'Playing' : 'Watching', done: READ(kind) ? 'Read' : HEAR(kind) ? 'Heard' : kind === 'game' ? 'Played' : 'Watched', paused: 'On hold', dropped: 'Dropped' }[st] || st);
 export const norm = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9؀-ۿ぀-ヿ一-鿿]+/g, ' ').trim();
 const lc = (x) => String(x || '').toLowerCase().trim();
-export const IMPORTED = new Set(['goodreads', 'imdb', 'anilist', 'steam', 'mal', 'citrus', 'rym']);
+export const IMPORTED = new Set(['goodreads', 'imdb', 'anilist', 'steam', 'mal', 'citrus', 'rym', 'simkl']);
 export const SRC_NAME = { goodreads: 'Goodreads', imdb: 'IMDb', rym: 'RateYourMusic', musicbrainz: 'MusicBrainz', mal: 'MyAnimeList', anilist: 'AniList', steam: 'Steam', manual: 'you', citrus: 'Citrus', dump: 'brain dump', openlibrary: 'Open Library', googlebooks: 'Google Books' };
 
 // ───────────────────────────── records
@@ -325,8 +325,10 @@ export function parseExport(text, { mode = 'auto' } = {}) {
   if (/<myanimelist>|<series_animedb_id>|<manga_mangadb_id>/i.test(head)) return parseMAL(text);
   if (/<gamesList>|<steamID64>/i.test(head)) return parseSteam(text);
   if (/^\s*[[{]/.test(head)) { try { const j = JSON.parse(text); if (j?.response?.games || j?.steam) return parseSteam(text); if (Array.isArray(j) && j[0]?.anime_title) return parseMALList({ anime: j }); if (Array.isArray(j) && j[0]?.manga_title) return parseMALList({ manga: j }); if (j?.mal) return parseMALList(j.mal); } catch {} }
+  if (/^\s*[[{]/.test(head)) { try { const j = JSON.parse(text); if (j && (Array.isArray(j.shows) || Array.isArray(j.anime) || Array.isArray(j.movies))) return parseSimkl(j); } catch {} }
   const rows = parseCSV(text); if (!rows.length) return { error: 'That file has no rows.' };
   const cols = Object.keys(rows[0]);
+  if ((cols.includes('SIMKL_ID') || cols.includes('simkl_id')) && cols.some(c => /^title$/i.test(c))) return parseSimklCSV(rows);
   if (cols.includes('RYM Album') && cols.includes('Title')) {   // RateYourMusic › your profile › Export your data (ratings are 1–10, half stars ×2)
     const items = rows.filter(r => r.Title).map(r => { const artist = [r['First Name'], r['Last Name']].filter(Boolean).join(' ').trim(), rated = +r.Rating || 0, y = +String(r.Release_Date || '').slice(0, 4) || 0;
       return { kind: 'album', title: r.Title.trim(), creator: artist.slice(0, 100), year: y, status: rated ? 'done' : 'planned', srcRating: rated, srcScale: 10, review: r.Review || '', src: 'rym', extId: String(r['RYM Album'] || '') }; });
@@ -350,7 +352,36 @@ export function parseExport(text, { mode = 'auto' } = {}) {
     });
     return { source: 'IMDb', items };
   }
-  return { error: 'Not recognised. Use the Goodreads library export, an IMDb ratings / watchlist / list export, a RateYourMusic export, a MyAnimeList export (.xml or .xml.gz) or a Steam games list.' };
+  return { error: 'Not recognised. Use the Goodreads library export, an IMDb ratings / watchlist / list export, a RateYourMusic export, a MyAnimeList export (.xml or .xml.gz), a Simkl backup (.zip or .json) or a Steam games list.' };
+}
+// ───────────────────────────── Simkl: the free backup (simkl.com/apps/backup › .zip with JSON, the API's all-items shape) or
+// the Pro .csv. Shows, anime and films; ratings 1–10 (percentile-converted like every other site); "plan to watch" → backlog.
+const SIMKL_ST = { watching: 'doing', plantowatch: 'planned', completed: 'done', hold: 'paused', dropped: 'dropped' };
+const simklStatus = (v) => SIMKL_ST[String(v || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
+export function parseSimkl(j) {
+  const items = [];
+  const one = (x, kind) => {
+    const w = x?.show || x?.movie || x?.anime || {}, ids = w.ids || {}, status = simklStatus(x?.status); if (!w.title || !status) return;
+    const k = kind === 'anime' && /movie/i.test(x.anime_type || '') ? 'movie' : kind, rated = Math.max(0, Math.min(10, +x.user_rating || 0));
+    const eps = +x.watched_episodes_count || 0, total = +x.total_episodes_count || 0;
+    items.push({ kind: k, title: String(w.title).trim().slice(0, 200), year: +w.year || 0, status, srcRating: rated, srcScale: 10, src: 'simkl', extId: ids.simkl ? String(ids.simkl) : '',
+      ...(k === 'anime' && ids.mal ? { malId: String(ids.mal) } : {}), ...(k !== 'movie' ? { progress: status === 'done' ? (total || eps) : eps, total } : {}),
+      finishedAt: status === 'done' ? dateKeyOf(x.last_watched_at) : '', droppedAt: status === 'dropped' ? dateKeyOf(x.last_watched_at) : '' });
+  };
+  for (const x of j.shows || []) one(x, 'show');
+  for (const x of j.anime || []) one(x, 'anime');
+  for (const x of j.movies || []) one(x, 'movie');
+  return items.length ? { source: 'Simkl', items } : { error: 'That Simkl file has no shows, anime or films in it.' };
+}
+function parseSimklCSV(rows) {
+  const g = (r, ...names) => { for (const n of names) for (const k of Object.keys(r)) if (k.toLowerCase() === n.toLowerCase() && r[k]) return r[k]; return ''; };
+  const items = rows.map(r => {
+    const type = g(r, 'Type').toLowerCase(), kind = /movie/.test(type) ? 'movie' : /anime/.test(type) ? 'anime' : 'show', status = simklStatus(g(r, 'Watchlist', 'Status', 'List')), title = g(r, 'Title');
+    if (!title || !status) return null;
+    return { kind, title: title.trim().slice(0, 200), year: +g(r, 'Year') || 0, status, srcRating: Math.max(0, Math.min(10, +g(r, 'Rating', 'User Rating') || 0)), srcScale: 10, src: 'simkl', extId: g(r, 'SIMKL_ID'),
+      ...(kind === 'anime' && g(r, 'MAL', 'MAL_ID') ? { malId: g(r, 'MAL', 'MAL_ID') } : {}), finishedAt: status === 'done' ? dateKeyOf(g(r, 'WatchedDate', 'Watched Date', 'LastWatchedAt')) : '' };
+  }).filter(Boolean);
+  return items.length ? { source: 'Simkl', items } : { error: 'That Simkl file has no rows Sudachi can read.' };
 }
 const steamCover = (id) => `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
 /** One owned game → a record. Steam says what you own and how long you played, not whether you finished:

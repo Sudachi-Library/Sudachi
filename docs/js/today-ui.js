@@ -14,7 +14,7 @@ import { coverEl, posterCard, row, progressText, tierBadge, empty, sticker } fro
 import { finishSheet, addSheet, logSheet } from './item-ui.js';
 
 const rt = { pickAt: 0, disc: null, discBusy: false, needAll: false, moreOpen: false };
-const STEP = { show: 1, anime: 1, manga: 1, book: 10, game: 1, album: 1 }, STEP_L = { show: '+1 ep', anime: '+1 ep', manga: '+1 ch', book: '+10 p', game: '+1 h', album: '+1 track' };
+export const STEP = { show: 1, anime: 1, manga: 1, book: 10, game: 1, album: 1 }, STEP_L = { show: '+1 ep', anime: '+1 ep', manga: '+1 ch', book: '+10 p', game: '+1 h', album: '+1 track' };
 
 /** The one + in the top bar: every way to add something, in one sheet. */
 export function plusMenu() {
@@ -47,7 +47,7 @@ function shelfRow() {
     STEP[m.kind] ? h('button', { class: 'btn sm', 'aria-label': `${STEP_L[m.kind]} on ${M.shown(m)}`, onClick: (e) => { const r = M.logProgress(S(), m.id, { n: STEP[m.kind] }); up(() => r.state); if (r.finished) finishSheet(m.id); else ctx.cheer(e.currentTarget); } }, STEP_L[m.kind]) : null,
     h('button', { class: 'btn sm finish', 'aria-label': `Finished ${M.shown(m)}`, title: 'Finished', onClick: () => finishSheet(m.id) }, '✓')) })), { sub: plural(shelf.length, 'title'), cls: 'shelf' });
 }
-const ringSvg = (frac) => { const r = 19, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
+export const ringSvg = (frac) => { const r = 19, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 46 46'); svg.setAttribute('aria-hidden', 'true');
   for (const [cls, dash] of [['bg', `${c} ${c}`], ['fg', `${c * f} ${c}`]]) { const ci = document.createElementNS(NS, 'circle'); ci.setAttribute('cx', '23'); ci.setAttribute('cy', '23'); ci.setAttribute('r', String(r)); ci.setAttribute('class', cls); ci.setAttribute('stroke-dasharray', dash); svg.append(ci); }
   return svg; };

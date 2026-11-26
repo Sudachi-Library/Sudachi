@@ -1246,3 +1246,35 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 /* the wheel beside the name on the desktop rail */
 .rail-mark { display: none; }
 @media (min-width: 900px) { nav.tabs .rail-mark { display: block; position: absolute; top: 24px; left: 22px; width: 28px; height: 28px; } nav.tabs::before { left: 58px !important; } :is([data-ui="sudachi"], [data-ui="zine"]) nav.tabs .rail-mark { filter: drop-shadow(2px 2px 0 #000); } body:has(.topbar .sync.busy) nav.tabs .rail-mark .disc { animation: sd-play 1.2s linear infinite; } }
+/* idle power budget: decorative motion stops 20 s after the last touch or while hidden (app.js watchIdle) */
+:root[data-idle] *:not(.disc):not(.sync), :root[data-idle] *:not(.disc):not(.sync)::before, :root[data-idle] *:not(.disc):not(.sync)::after { animation-play-state: paused !important; }
+
+/* ═══════════════ 1.6.0 The board: a right-hand column at 1600 px and up (board.js) ═══════════════ */
+.board { display: none; }
+.bd-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
+.bd-h { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.bd-h .daychip { text-transform: none; letter-spacing: 0; }
+.bd-next { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: var(--rs); background: color-mix(in srgb, var(--acc, #b8f03c) 12%, var(--card2)); border: 1px solid color-mix(in srgb, var(--acc, #b8f03c) 30%, transparent); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.bd-next .grow, .bd-lt, .bd-row .grow { display: grid; min-width: 0; text-align: left; } .bd-next b { font-size: 15px; } .bd-go { font-size: 22px; color: var(--muted); }
+.bd-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); width: 100%; } .bd-line:first-of-type { border-top: 0; }
+.bd-row, .bd-lt { background: none; border: 0; color: var(--text); font: inherit; cursor: pointer; padding: 0; }
+.bd-row { padding: 6px 0; border-top: 1px solid var(--line); } .bd-line b, .bd-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; cursor: pointer; }
+.bd-rings .wk-ring { padding: 6px 2px; } .bd-rings .wk-ring svg { width: 46px; height: 46px; } .bd-rings .wk-ring b { top: 21px; font-size: 15px; }
+.bd-actgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.bd-act { display: grid; justify-items: center; gap: 4px; padding: 10px 4px; border-radius: var(--rs); background: var(--card2); border: 1px solid var(--line); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.bd-act:hover, .bd-act:focus-visible { border-color: var(--acc, var(--sig)); } .bd-ai { font-size: 20px; line-height: 1; }
+.board .cover.xs, .board .cv.xs { flex: none; }
+@media (min-width: 1600px) {
+  :root { --board-w: 360px; }
+  body { padding-right: var(--board-w); }
+  main { max-width: 1500px; padding: 0 36px 48px; }
+  .board { display: grid; align-content: start; gap: 14px; position: fixed; top: 0; right: 0; bottom: 0; width: var(--board-w); padding: 20px 18px 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--bg2); border-left: 1px solid var(--line); z-index: 5; scrollbar-width: thin; }
+  :is([data-ui="sudachi"]) .board { background: rgba(7, 6, 13, .92); border-left: 2px solid #000; }
+  #toasts { right: var(--board-w); }
+  /* Today: the week and what needs you side by side */
+  #view-today.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
+  #view-today > * { grid-column: 1 / -1; min-width: 0; }
+  #view-today > .wkcard, #view-today > .needs { grid-column: auto; }
+  #view-today:not(:has(> .needs)) > .wkcard { grid-column: 1 / -1; }
+}

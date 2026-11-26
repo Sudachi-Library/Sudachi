@@ -34,6 +34,13 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   await tab('today');
   const today = await p.locator('#view-today').innerText();
   check(/Pick for today/.test(today) && /On the shelf/.test(today) && /This week/i.test(today), 'Today: pick, shelf, week');
+  if (ui === 'sudachi') {   // idle power budget: decoration stops after 20 s without input, and wakes on a touch
+    await p.clock.fastForward(21000); await sleep(100);
+    const st = await p.evaluate(() => ({ idle: document.documentElement.dataset.idle, play: getComputedStyle(document.querySelector('.card.hero')).animationPlayState }));
+    check(st.idle === '1' && /paused/.test(st.play), `after 20 s idle the hero's shine pauses (${st.play})`);
+    await p.mouse.move(5, 5); await p.mouse.move(40, 40); await sleep(100);
+    check(!(await p.evaluate(() => document.documentElement.dataset.idle)), 'and wakes on the next touch');
+  }
   if (time.startsWith('2026-11-22')) check(/After a night/.test(today), 'Today knows you came off a night');
   if (time.startsWith('2026-11-14')) check(/Day off/.test(today), 'Today knows it is a day off');
   if (time.startsWith('2026-11-16')) check(/Needs you/.test(today) && /Still on Test Quest/.test(today), 'Needs you: still on the old game?');
@@ -87,6 +94,45 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   check((await p.locator('.search .item').count()) === 1, 'search finds a title'); await p.keyboard.press('Enter'); await sleep(400); check(await p.locator('.sheet .it-title').count() === 1, 'Enter opens it'); await p.keyboard.press('Escape'); await sleep(300);
   // import sheet
   await sheetCheck(() => p.keyboard.press('i'), 'import sheet');
+  check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+  await ctx.close();
+}
+console.log('the board on a 1440p-class screen (1700 px)');
+{
+  const { p, ctx, errors } = await page(browser, { width: 1700, height: 1000, time: '2026-11-16T19:30:00+03:00', seed: state, shifts });
+  await p.route(/anilist|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await p.goto(url); await sleep(700);
+  const bt = async () => (await p.locator('#board').innerText()).toLowerCase();
+  let b = await bt();
+  check(await p.locator('#board').isVisible() && /up next/.test(b) && /quick/.test(b) && !/on the shelf/.test(b) && !/needs you/.test(b), 'on Today the board skips what Today shows (shelf, needs you)');
+  await p.click('nav.tabs button[data-view=library]'); await sleep(400); b = await bt();
+  check(/tonight/.test(b) && /on the shelf/.test(b) && /this week/.test(b), 'on Library it shows tonight, the shelf and the week');
+  const n0 = (await state0(p)).media.a1.progress; const plus = p.locator('#board .bd-shelf button:has-text("+1 ep")').first();
+  check(await plus.count() === 1, 'the board’s shelf has +1'); await plus.click(); await sleep(300); check((await state0(p)).media.a1.progress === n0 + 1, '+1 from the board logs an episode');
+  await clean(p, '#board', 'board');
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); check(over <= 1, `board: no sideways scroll (${over}px)`);
+  await p.screenshot({ path: `${shots}/1700-board-library.png` });
+  await p.click('nav.tabs button[data-view=today]'); await sleep(300); await p.screenshot({ path: `${shots}/1700-board-today.png` });
+  await p.setViewportSize({ width: 1200, height: 900 }); await sleep(300);
+  check(!(await p.locator('#board').isVisible()), 'below 1600 px the board goes away');
+  check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
+  await ctx.close();
+}
+console.log('a link shared to the installed app');
+{
+  const { p, ctx, errors } = await page(browser, { width: 390, height: 844, time: '2026-11-16T19:30:00+03:00', seed: state, shifts });
+  await p.route(/^https:\/\/[^/]*(anilist|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive|steampowered)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  const n0 = Object.keys(state.media).length;
+  await p.goto(url + '?title=' + encodeURIComponent('Save 40% on Test Lantern Run on Steam') + '&text=' + encodeURIComponent('https://store.steampowered.com/app/9990001/Test_Lantern_Run/')); await p.waitForSelector('.sheet h2', { timeout: 8000 }).catch(() => {}); await sleep(300);
+  check(await p.locator('.sheet h2:has-text("Add a title")').count() === 1, 'a shared Steam link opens Add');
+  check(await p.locator('.sheet input[type=text]').first().inputValue() === 'Test Lantern Run' && /Shared from Steam/.test(await p.locator('.sheet').innerText()), 'filled in from the link, says where it came from');
+  check(!/[?&](text|title)=/.test(await p.evaluate(() => location.href)), 'the shared text is wiped from the address');
+  check(Object.keys((await state0(p)).media).length === n0, 'nothing saved before the tap');
+  await p.click('.sheet .sh-foot button.primary, .sheet button:has-text("Add")'); await sleep(400);
+  const added = Object.values((await state0(p)).media).find(m => m.title === 'Test Lantern Run');
+  check(added && added.kind === 'game' && added.src === 'steam' && added.extId === '9990001' && /9990001\/header/.test(added.cover || ''), `added as a Steam game with its id and header (${added?.src} ${added?.extId})`);
+  await p.goto(url + '?text=' + encodeURIComponent('Check out "Test Lantern Run" on Steam https://store.steampowered.com/app/9990001/')); await p.waitForSelector('.sheet', { timeout: 8000 }).catch(() => {}); await sleep(300);
+  check(await p.locator('.sheet .it-title').count() === 1 && await p.locator('.sheet h2:has-text("Add a title")').count() === 0, 'sharing it again opens the title you have instead of a twin');
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);
   await ctx.close();
 }

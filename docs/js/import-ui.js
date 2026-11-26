@@ -1,4 +1,4 @@
-// Bringing lists in: Citrus's Library (once), IMDb (rated, watchlist, a dropped list), Goodreads, MyAnimeList (straight from
+// Bringing lists in: Citrus's Library (once), IMDb (rated, watchlist, a dropped list), Goodreads, Simkl (backup .zip), MyAnimeList (straight from
 // your public list through the relay, or the export file), Steam (through the relay, or a pasted games list). Every import
 // shows what it will do before anything is saved, and has Undo. Ratings from these sites become tiers by percentile.
 import { h, toast, keyOf, fmtDate, fromKey } from './util.js';
@@ -13,6 +13,7 @@ const SOURCES = [
   ['goodreads', '📚', 'Goodreads', 'Library export (.csv)'],
   ['mal', '🍥', 'MyAnimeList', 'Your public list, or the export (.xml / .xml.gz)'],
   ['rym', '💿', 'RateYourMusic', 'Your rated albums (.csv)'],
+  ['simkl', '📺', 'Simkl', 'Shows, anime and films: the free backup (.zip)'],
   ['steam', '🎮', 'Steam', 'Games, hours played, achievements'],
 ];
 export function importSheet(which = '') {
@@ -21,6 +22,23 @@ export function importSheet(which = '') {
     h('div', { class: 'srcs' }, ...SOURCES.map(([id, e, name, sub]) => h('button', { class: 'src', onClick: () => { close(); if (id === 'citrus') ctx.migrateNow(); else sourceSheet(id); } }, h('span', { class: 'src-e' }, e), h('b', {}, name), h('small', {}, sub))))]);
 }
 const fileBtn = (accept, label, onText) => { const inp = h('input', { type: 'file', accept, style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const text = /\.gz$/i.test(f.name) ? await RL.gunzipText(f) : await f.text(); onText(text, f.name); } catch (err) { toast(err.message, 'err'); } } }); return h('span', {}, inp, h('button', { class: 'btn primary', onClick: () => inp.click() }, label)); };
+/** Simkl's backup: a .zip of JSON files (the shows, anime and films lists may be one file or several), a .json, or the Pro .csv. */
+function simklBtn() {
+  const inp = h('input', { type: 'file', accept: '.zip,.json,.csv,application/zip,application/json,text/csv', style: { display: 'none' }, onChange: async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      let r;
+      if (/\.zip$/i.test(f.name)) { const files = await RL.unzipJson(f), merged = { shows: [], anime: [], movies: [] };
+        for (const x of files) { let j; try { j = JSON.parse(x.text); } catch { continue; } for (const k of ['shows', 'anime', 'movies']) if (Array.isArray(j?.[k])) merged[k].push(...j[k]); }
+        r = M.parseSimkl(merged); }
+      else r = M.parseExport(await f.text());
+      if (r.error) return toast(r.error, 'err');
+      if (r.source !== 'Simkl') return toast('That is not a Simkl backup.', 'err');
+      preview(r, f.name, { sync: true });
+    } catch (err) { toast(err.message, 'err'); }
+  } });
+  return h('span', {}, inp, h('button', { class: 'btn primary', onClick: () => inp.click() }, 'Choose the backup'));
+}
 function sourceSheet(id) {
   const parts = [];
   if (id === 'imdb') {
@@ -35,6 +53,9 @@ function sourceSheet(id) {
     parts.push(h('h2', {}, '💿 RateYourMusic'), h('ol', { class: 'small steps' }, h('li', {}, 'rateyourmusic.com › your profile › scroll to the bottom › Export your data.'), h('li', {}, 'Choose the .csv here. Rated albums go to Heard, the rest to the backlog.')),
       h('div', { class: 'tiny dim' }, 'No RYM? Add albums by hand: ＋ Add › Albums looks them up on MusicBrainz, with covers.'),
       h('div', { class: 'row wrap sh-foot' }, fileBtn('.csv,text/csv,.txt', 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
+  } else if (id === 'simkl') {
+    parts.push(h('h2', {}, '📺 Simkl'), h('ol', { class: 'small steps' }, h('li', {}, 'On simkl.com open Apps › Export › Backup (simkl.com/apps/backup).'), h('li', {}, 'Download the backup (.zip with JSON, free for everyone). Pro members can also use the .csv.'), h('li', {}, 'Choose it here, no need to unpack. Watched → finished, plan to watch → backlog, ratings become your tiers by percentile.')),
+      h('div', { class: 'row wrap sh-foot' }, simklBtn()));
   } else if (id === 'mal') {
     const user = h('input', { type: 'text', value: S().meta?.mal?.user || '', placeholder: 'Your MyAnimeList username', 'aria-label': 'MyAnimeList username', autocomplete: 'off' });
     parts.push(h('h2', {}, '🍥 MyAnimeList'), h('div', { class: 'small muted' }, 'Straight from your list, no file needed: Sudachi asks your relay, which reads your public anime and manga lists.'),

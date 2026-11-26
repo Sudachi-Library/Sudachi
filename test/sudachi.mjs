@@ -133,6 +133,51 @@ check(mg.media.a1.progress === 6 && mg.media.f2.score === 8 && !mg.media.g3 && m
 check(CZ.custom({ settings: { custom: { kinds: { hidden: ['anime', 'show', 'movie', 'manga', 'book', 'game', 'album'] } } } }).kinds.hidden.length === 6, 'Customise never hides every kind');
 check(RL.validRelay('https://script.google.com/macros/s/AKfy-123_x/exec') && !RL.validRelay('https://evil.example/exec') && RL.RELAY_SCRIPT.includes('function doGet') && RL.RELAY_SCRIPT.includes('/^\\d{17}$/'), 'relay: only Apps Script addresses, the script is complete');
 
+console.log('Simkl');
+{
+  const backup = { shows: [{ status: 'completed', user_rating: 9, last_watched_at: '2026-10-02T21:00:00Z', watched_episodes_count: 10, total_episodes_count: 10, show: { title: 'Test Harbour Lights', year: 2021, ids: { simkl: 111, imdb: 'tt0000001' } } },
+      { status: 'plantowatch', show: { title: 'Test Quiet Valley', year: 2024, ids: { simkl: 112 } } }],
+    anime: [{ status: 'watching', user_rating: 0, watched_episodes_count: 4, total_episodes_count: 12, anime_type: 'tv', show: { title: 'Test Paper Moon', year: 2025, ids: { simkl: 113, mal: 999001 } } },
+      { status: 'completed', user_rating: 7, last_watched_at: '2026-09-01T10:00:00Z', anime_type: 'movie', show: { title: 'Test Sky Film', year: 2020, ids: { simkl: 114 } } },
+      { status: 'notinteresting', show: { title: 'Skipped', ids: { simkl: 115 } } }],
+    movies: [{ status: 'dropped', last_watched_at: '2026-08-05T10:00:00Z', movie: { title: 'Test Long Night', year: 2019, ids: { simkl: 116 } } }] };
+  const r = M.parseExport(JSON.stringify(backup));
+  const by = Object.fromEntries((r.items || []).map(i => [i.title, i]));
+  check(r.source === 'Simkl' && r.items.length === 5, `Simkl backup read: ${r.items?.length} titles (not-interested skipped)`);
+  check(by['Test Harbour Lights'].status === 'done' && by['Test Harbour Lights'].srcRating === 9 && by['Test Harbour Lights'].finishedAt === '2026-10-02' && by['Test Harbour Lights'].progress === 10, 'watched show: finished, rated, dated');
+  check(by['Test Quiet Valley'].status === 'planned' && by['Test Paper Moon'].status === 'doing' && by['Test Paper Moon'].progress === 4 && by['Test Paper Moon'].malId === '999001', 'plan to watch → backlog; watching anime keeps its episode and MAL id');
+  check(by['Test Sky Film'].kind === 'movie' && by['Test Long Night'].status === 'dropped' && by['Test Long Night'].droppedAt === '2026-08-05', 'anime films are films; dropped keeps its date');
+  const csv = M.parseExport('SIMKL_ID,Title,Type,Year,Watchlist,LastEpWatched,WatchedDate,Rating\n201,Test Csv Show,tv,2022,completed,s1e8,2026-07-01 20:00,8\n202,Test Csv Film,movie,2018,plantowatch,,,\n');
+  check(csv.source === 'Simkl' && csv.items.length === 2 && csv.items[0].srcRating === 8 && csv.items[1].kind === 'movie' && csv.items[1].status === 'planned', 'the Pro .csv too');
+  // a real .zip, deflated, the way Simkl's backup comes
+  const zlib = await import('node:zlib'), body = Buffer.from(JSON.stringify(backup)), comp = zlib.deflateRawSync(body), name = Buffer.from('simkl/backup.json');
+  const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(body.length, 22); lh.writeUInt16LE(name.length, 26);
+  const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(8, 10); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(body.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(0, 42);
+  const cdOff = lh.length + name.length + comp.length, cd = Buffer.concat([ch, name]);
+  const eo = Buffer.alloc(22); eo.writeUInt32LE(0x06054b50, 0); eo.writeUInt16LE(1, 8); eo.writeUInt16LE(1, 10); eo.writeUInt32LE(cd.length, 12); eo.writeUInt32LE(cdOff, 16);
+  const zip = new File([Buffer.concat([lh, name, comp, cd, eo])], 'simkl-backup.zip');
+  const files = await RL.unzipJson(zip);
+  check(files.length === 1 && M.parseSimkl(JSON.parse(files[0].text)).items.length === 5, 'the .zip is unpacked on the device');
+  const imp = M.upsertMany(clone(fixture), r.items, { sync: true });
+  check(imp.added === 5 && Object.values(imp.state.media).some(m => m.title === 'Test Harbour Lights' && m.src === 'simkl' && m.srcRating === 9), 'and imported: 5 added, ratings kept raw for the percentile');
+}
+
+console.log('shared links');
+{
+  const SH = await import('../docs/js/share.js');
+  const a = SH.parseShared({ text: 'Check out "Test Paper Moon" on Crunchyroll https://www.crunchyroll.com/series/GABC123/test-paper-moon' });
+  const b = SH.parseShared({ text: 'https://www.goodreads.com/book/show/990001-a-made-up-novel' });
+  const c = SH.parseShared({ title: 'Test Sleeve by Test Band on Spotify', text: 'https://open.spotify.com/album/0abc' });
+  const d = SH.parseShared({ text: 'Made Up Show https://myanimelist.net/anime/990002/Made_Up_Show' });
+  const e = SH.parseShared({ text: 'https://www.imdb.com/title/tt9990003/' });
+  check(a.kind === 'anime' && a.title === 'Test Paper Moon' && a.site === 'Crunchyroll', 'Crunchyroll: anime, title from the quotes');
+  check(b.kind === 'book' && b.title === 'A Made Up Novel' && b.src === 'goodreads' && b.extId === '990001', 'Goodreads: book, title from the link, Goodreads id kept');
+  check(c.kind === 'album' && c.title === 'Test Sleeve' && c.creator === 'Test Band', 'Spotify: album and artist split');
+  check(d.kind === 'anime' && d.malId === '990002' && d.title === 'Made Up Show', 'MyAnimeList: MAL id kept');
+  check(e.src === 'imdb' && e.extId === 'tt9990003' && e.title === '', 'IMDb with no words: the id, you type the title');
+  check(SH.parseShared({ text: '' }) === null, 'an empty share: nothing');
+}
+
 console.log('covers');
 const CV = await import('../docs/js/covers.js');
 const nd = CV.needing(clone(fixture), '2026-11-16'); check(nd.length > 5 && nd[0].status === 'doing' && !nd.some(m => m.cover), `titles waiting for a cover: ${nd.length}, shelf first`);

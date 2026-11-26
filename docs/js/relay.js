@@ -74,3 +74,25 @@ export async function gunzipText(file) {
   const stream = file.stream().pipeThrough(new DecompressionStream('gzip'));
   return await new Response(stream).text();
 }
+
+/** The .json files inside a .zip (Simkl's backup), unpacked on the device: stored or deflate entries, read from the central
+ *  directory. → [{ name, text }] */
+export async function unzipJson(file) {
+  const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer);
+  let eocd = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('That is not a .zip file.');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true); const out = [], dec = new TextDecoder();
+  for (let k = 0; k < n && p + 46 <= buf.length; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), size = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = dec.decode(buf.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (!/\.json$/i.test(name) || size > 60e6) continue;
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true), data = buf.subarray(start, start + size);
+    let text;
+    if (method === 0) text = dec.decode(data);
+    else if (method === 8) { if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot unpack .zip files: unzip it and choose the .json.'); text = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); }
+    else continue;
+    out.push({ name, text });
+  }
+  return out;
+}

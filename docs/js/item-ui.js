@@ -105,6 +105,7 @@ export function finishSheet(id) {
 /** Add a title: kind, title (with a catalogue look-up), where it goes. prefill: {kind, status, title} */
 export function addSheet(prefill = {}) {
   let kind = prefill.kind || 'movie', status = prefill.status || 'planned', score = 0, chosen = null, timer = null;
+  const base = prefill.ids || null;   // what a shared link already said (Steam app id, IMDb id, MAL id…): kept unless you pick a look-up result
   const title = h('input', { type: 'text', placeholder: 'Title', value: prefill.title || '', 'aria-label': 'Title', autocomplete: 'off' });
   const creator = h('input', { type: 'text', placeholder: 'Author / director / studio / artist (optional)', 'aria-label': 'Creator' });
   const total = h('input', { type: 'number', min: '0', placeholder: 'Episodes / pages / chapters / tracks', 'aria-label': 'Total', class: 'num' });
@@ -119,12 +120,14 @@ export function addSheet(prefill = {}) {
   const paintTier = () => tierBox.replaceChildren(status === 'done' ? field('Your tier', tierPicker(score, (v) => { score = v; })) : null);
   const save = () => {
     const t = title.value.trim(); if (!t) return toast('A title first', 'err');
-    const f = { ...(chosen || {}), kind, title: t, creator: creator.value.trim() || chosen?.creator || '', total: +total.value || chosen?.total || 0, status, score, src: chosen?.src && chosen.src !== 'wikidata' ? chosen.src : 'manual', extId: chosen?.src && chosen.src !== 'wikidata' ? chosen.extId : '', triage: status === 'planned' ? 'want' : '' };
+    const from = chosen || base || {};
+    const f = { ...from, kind, title: t, creator: creator.value.trim() || from.creator || '', total: +total.value || from.total || 0, status, score, src: from.src && from.src !== 'wikidata' ? from.src : 'manual', extId: from.src && from.src !== 'wikidata' ? from.extId : '', triage: status === 'planned' ? 'want' : '' };
     if (chosen?.orig && chosen.title !== chosen.orig) { f.orig = chosen.orig; f.en = chosen.title; f.title = chosen.orig; }
     const dup = M.findMedia(S(), f); if (dup) { close(); toast(`Already in your library: ${M.shown(dup)}`); ctx.openItem(dup.id); return; }
     const before = S(); up(s => M.addMedia(s, f)); close(); undoToast(`Added ${t}`, before);
   };
-  const { close } = ctx.sheet([h('h2', {}, 'Add a title'),
+  if (prefill.creator) creator.value = prefill.creator;
+  const { close } = ctx.sheet([h('h2', {}, 'Add a title'), prefill.from ? h('div', { class: 'tiny dim' }, `Shared from ${prefill.from}: nothing is saved until you tap Add.`) : null,
     field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); })),
     field('Title', title, results),
     field('Where it goes', pick([['planned', 'Backlog'], ['doing', 'On the shelf'], ['done', 'Finished']], status, (v) => { status = v; paintTier(); })),

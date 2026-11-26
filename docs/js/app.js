@@ -16,6 +16,8 @@ import * as HUB from './hub.js';
 import * as MIG from './migrate.js';
 import * as RL from './relay.js';
 import * as TU from './today-ui.js';
+import { parseShared } from './share.js';
+import * as BD from './board.js';
 import * as LU from './library-ui.js';
 import * as BU from './backlog-ui.js';
 import * as VU from './review-ui.js';
@@ -27,7 +29,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -107,6 +109,17 @@ async function boot() {
   setInterval(() => { if (document.visibilityState === 'visible' && G.isSignedIn() && rt.online && Date.now() - (S().google.lastSync || 0) > 5 * 60000) refreshAll(false); }, 60000);
   renderSync();
   coversSoon(3000);
+  watchIdle();
+}
+/** Idle power budget (Mephisto 13.10.0): after 20 s without a touch, key or scroll, or while the tab is hidden, every decorative
+ *  animation pauses (the holographic hero, shines, story glows). The sync spinner keeps turning. No timers run while idle. */
+function watchIdle() {
+  const root = document.documentElement; let t = 0;
+  const idle = () => { root.dataset.idle = '1'; };
+  const wake = () => { if (root.dataset.idle) delete root.dataset.idle; clearTimeout(t); t = setTimeout(idle, 20000); };
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart', 'focusin']) window.addEventListener(ev, wake, { passive: true, capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(t); idle(); } else wake(); });
+  wake();
 }
 /** Customise › Look: accent colour, stickers (tilted covers, tape), motion, real covers — synced, set on <html>. */
 function applyLook() { const l = CZ.custom(S()).look, r = document.documentElement; r.dataset.accent = l.accent; r.dataset.stickers = l.stickers ? 'on' : 'off'; r.dataset.motion = l.motion ? 'on' : 'off'; }
@@ -138,6 +151,19 @@ function handleIncoming() {
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('sudachi.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('sudachi.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
     if (from === 'mandarin') rt.fromMandarin = true;
+    // a link shared to the installed app (manifest share_target): open Add, filled in; nothing saved until tapped
+    if (q.has('text') || q.has('url') || q.has('title')) {
+      const sh = parseShared({ title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' });
+      history.replaceState(null, '', location.pathname + '#today');
+      rt.handled = true; go('today');
+      if (sh) setTimeout(() => {
+        const dup = sh.title && sh.kind ? M.findMedia(S(), sh) : null;
+        if (dup) { toast(`Already in your library: ${M.shown(dup)}`); IT.openItem(dup.id); return; }
+        IT.addSheet({ kind: sh.kind || 'movie', title: sh.title, creator: sh.creator || '', from: sh.site || 'another app', ids: sh.src || sh.malId ? { src: sh.src || '', extId: sh.extId || '', malId: sh.malId || '', ...(sh.src === 'steam' ? { cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${sh.extId}/header.jpg` } : {}) } : null });
+      }, 300);
+      else toast('Nothing Sudachi could use came with that share');
+      return;
+    }
     const capture = /^#capture=/.test(location.hash) ? decodeURIComponent(location.hash.slice(9)).slice(0, 4000) : '';
     const target = capture ? ['backlog', 'capture'] : DO[action] || DO[location.hash.replace('#', '')] || null;
     if (q.toString() || capture) history.replaceState(null, '', location.pathname + (target ? `#${target[0]}` : location.hash || '#today'));
@@ -207,7 +233,16 @@ function render() {
   if (keep) { const i = el.querySelector(keep); if (i) { i.focus({ preventScroll: true }); try { const p = caret ?? i.value.length; i.setSelectionRange(p, p); } catch {} } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'); if (pt) pt.textContent = rt.view === 'today' ? '' : VIEW_NAMES[rt.view];
+  renderBoard();
 }
+/** The board beside every tab on a wide screen (1600 px+); nothing is built on smaller screens. */
+const wide = window.matchMedia?.(BD.WIDE);
+function renderBoard() {
+  const b = document.getElementById('board'); if (!b) return;
+  if (!wide?.matches) { if (b.childElementCount) b.replaceChildren(); return; }
+  try { b.replaceChildren(...BD.renderBoard(rt.view)); } catch (e) { console.warn('board', e); b.replaceChildren(); }
+}
+wide?.addEventListener?.('change', () => renderBoard());
 function crashCard(e) {
   return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
     h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, String(e?.message || e).slice(0, 160)),
