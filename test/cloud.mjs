@@ -130,6 +130,19 @@ await A2.p.evaluate(() => window.__sudachi.refreshAll(false)); await sleep(100);
 check(await A.p.evaluate(() => window.__sudachi.rt.syncing) && !(await A2.p.evaluate(() => window.__sudachi.rt.syncing)), 'only one tab talks to Drive at a time');
 g.faults.delay = 0; await until(A.p, () => !window.__sudachi.rt.syncing, 20000);
 
+console.log('an edit, then the app is closed before it reaches Drive');
+await A2.p.close();
+g.faults.delay = 6000;   // the save that starts on closing never arrives
+await act(A.p, (w, s) => w.M.addMedia(s, { id: 'closed1', kind: 'movie', title: 'Test Film Logged Before Closing', status: 'done' }));
+await sleep(200); await A.p.close(); await sleep(300);
+g.faults.delay = 0;
+check(!driveState().media.closed1, 'not on Drive when the app closed');
+const A3 = await device('phone, opened again', { ctx: A.ctx });
+check(await until(A3.p, () => !localStorage.getItem('sudachi.dirty'), 12000) || (await sleep(1500), !!driveState().media.closed1), 'reopening remembers it was never sent');
+await until(A3.p, () => !window.__sudachi.rt.syncing && !window.__sudachi.rt.saveDirty, 12000); await sleep(500);
+check(!!driveState().media.closed1, 'and sends it on the first sync after opening');
+check(!(await A3.p.evaluate(() => localStorage.getItem('sudachi.dirty'))), 'then the reminder is cleared');
+
 console.log('a Drive copy from before the split (one big state.json)');
 const g2 = createFakeGoogle(), at = Date.parse('2026-11-10T10:00:00Z');
 g2.put('state.json', g2.path(ME), { app: 'sudachi', version: 1, updatedAt: at, media: { old1: { id: 'old1', kind: 'book', title: 'Test Book From An Old Version', status: 'done', score: 8, at, createdAt: at } }, deleted: {}, stamps: {}, settings: { custom: { look: { covers: false } } }, meta: {}, migrated: { from: 'skipped', at, counts: {} } });
@@ -142,7 +155,7 @@ const f = [...g2.files.values()].find(x => x.name === 'state.json' && !x.trashed
 await sync(C.p);
 check(!!(await S(C.p)).media.old2 && !!(await S(C.p)).media.old1, 'a title written by an old-version device still arrives');
 
-check([A, B, A2, C].every(d => !d.p.errors.length), `no page errors${[A, B, A2, C].flatMap(d => d.p.errors).slice(0, 2).join(' | ')}`);
+check([A, B, A2, A3, C].every(d => !d.p.errors.length), `no page errors${[A, B, A2, A3, C].flatMap(d => d.p.errors).slice(0, 2).join(' | ')}`);
 await browser.close(); server.close();
 console.log(bad() ? `\n${bad()} FAILED` : '\nall passed');
 process.exit(bad() ? 1 : 0);

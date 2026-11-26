@@ -1,7 +1,10 @@
-// Today: the pick for today (planned around your shift), the shelf (what you're on, one tap to move it on), this week's
-// counts, "still on this?", up next, comfort picks, discover (suggestions from the catalogues) and your goals — in the order
-// you set in Customise.
-import { h, toast, fmtDate, DAY_NAMES } from './util.js';
+// Today, calm (1.5.0, after the owner found Zest's home "crowded and messy"): it answers three things only.
+//  1. What's next — the one pick for today, planned around your shift, with one main action.
+//  2. How the week stands — rings, not sentences (finished, hours, days with something).
+//  3. What needs you — at most three, worst first, one action each; the rest behind "more".
+// The shelf stays (it is what you are on). Up next, comfort picks, discover and the goals card fold into "More for today",
+// in the order set in Customise. Every way to add lives behind the one + in the top bar.
+import { h, toast, fmtDate, DAY_NAMES, keyOf } from './util.js';
 import * as M from './media.js';
 import * as P from './picks.js';
 import * as C from './catalog.js';
@@ -10,18 +13,26 @@ import { ctx, S, up, undoToast, plural } from './bits.js';
 import { coverEl, posterCard, row, progressText, tierBadge, empty, sticker } from './ui.js';
 import { finishSheet, addSheet, logSheet } from './item-ui.js';
 
-const rt = { pickAt: 0, disc: null, discBusy: false };
+const rt = { pickAt: 0, disc: null, discBusy: false, needAll: false, moreOpen: false };
 const STEP = { show: 1, anime: 1, manga: 1, book: 10, game: 1, album: 1 }, STEP_L = { show: '+1 ep', anime: '+1 ep', manga: '+1 ch', book: '+10 p', game: '+1 h', album: '+1 track' };
 
-function actions() {
-  return h('div', { class: 'qbar' }, h('button', { class: 'btn primary', onClick: logSheet }, '✚ Log'), h('button', { class: 'btn', onClick: () => addSheet() }, '＋ Add'), h('button', { class: 'btn', onClick: () => ctx.go('backlog', 'dump') }, '🧠 Brain dump'));
+/** The one + in the top bar: every way to add something, in one sheet. */
+export function plusMenu() {
+  const go = (fn) => () => { close(); fn(); };
+  const opt = (icon, label, sub, fn) => h('button', { class: 'pm-opt', onClick: go(fn) }, h('span', { class: 'pm-i', 'aria-hidden': 'true' }, icon), h('span', { class: 'grow' }, h('b', {}, label), h('span', { class: 'tiny dim' }, sub)));
+  const { close } = ctx.sheet([h('h2', {}, 'Add or log'),
+    h('div', { class: 'pm-list' },
+      opt('✚', 'Log', 'Something you finished, or how far you got', logSheet),
+      opt('＋', 'Add a title', 'Look it up and put it on the shelf or the backlog', () => addSheet()),
+      opt('🧠', 'Brain dump', 'Type a list of things you want to get to', () => ctx.go('backlog', 'dump')),
+      opt('⇣', 'Import lists', 'IMDb, Goodreads, MyAnimeList, RateYourMusic, Steam', () => ctx.importSheet()))]);
 }
 function pickCard(res) {
   const { day, picks } = res, p = picks[rt.pickAt % Math.max(1, picks.length)];
   const chip = h('span', { class: `daychip d-${day.kind}` }, day.label);
   if (!p) return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, chip), h('div', { class: 'big' }, 'Nothing to pick yet'), h('div', { class: 'small muted' }, 'Add a few things to your backlog or the shelf, and Sudachi will choose one for your day.'));
   const m = S().media[p.id];
-  return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, sticker('Pick for today', 'pink'), h('span', { class: 'right' }, chip)),
+  return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, sticker('Pick for today', 'pink')),   // the kind of day is in the header now
     h('div', { class: 'pk-body' }, coverEl(m, 'md'), h('div', { class: 'grow' }, h('div', { class: 'pk-t' }, p.title), h('div', { class: 'small muted' }, p.why), h('div', { class: 'row wrap pk-meta' }, h('span', { class: 'chip' }, `⏱ ${p.label}`), tierBadge(m.score, { auto: m.auto, src: m.src }), progressText(m) ? h('span', { class: 'tiny dim' }, progressText(m)) : null))),
     h('div', { class: 'row wrap' },
       m.status === 'doing' && STEP[m.kind] ? h('button', { class: 'btn primary', onClick: (e) => { const r = M.logProgress(S(), m.id, { n: STEP[m.kind] }); up(() => r.state); if (r.finished) finishSheet(m.id); else { ctx.cheer(e.currentTarget); toast(`${STEP_L[m.kind]} · ${M.shown(m)}`, 'ok'); } } }, STEP_L[m.kind]) : null,
@@ -36,19 +47,55 @@ function shelfRow() {
     STEP[m.kind] ? h('button', { class: 'btn sm', 'aria-label': `${STEP_L[m.kind]} on ${M.shown(m)}`, onClick: (e) => { const r = M.logProgress(S(), m.id, { n: STEP[m.kind] }); up(() => r.state); if (r.finished) finishSheet(m.id); else ctx.cheer(e.currentTarget); } }, STEP_L[m.kind]) : null,
     h('button', { class: 'btn sm finish', 'aria-label': `Finished ${M.shown(m)}`, title: 'Finished', onClick: () => finishSheet(m.id) }, '✓')) })), { sub: plural(shelf.length, 'title'), cls: 'shelf' });
 }
-function weekCard() {
-  const s = S(), now = new Date(), w = M.thisWeek(s, now), mo = M.thisMonth(s, now), line = M.countLine(w), ml = M.countLine(mo);
-  const kinds = M.KINDS.filter(k => w.byKind[k.id]);
-  return h('div', { class: 'card wkcard' }, h('div', { class: 'row' }, sticker('This week', 'lime'), h('span', { class: 'tiny dim right' }, `since ${DAY_NAMES[0]}`)),
-    h('div', { class: 'wk-big' }, line || 'Nothing logged yet'), w.hours ? h('div', { class: 'small muted' }, `≈ ${w.hours}h in all · ${w.days.size} day${w.days.size === 1 ? '' : 's'} with something`) : null,
-    kinds.length ? h('div', { class: 'chips', style: { marginTop: '8px' } }, ...kinds.map(k => h('span', { class: 'chip', style: { '--c': k.color } }, `${k.emoji} ${w.byKind[k.id]} finished`))) : null,
-    h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, `This month: ${ml || 'nothing yet'}${mo.finished.length ? ` · ${plural(mo.finished.length, 'title')} finished` : ''}`));
+const ringSvg = (frac) => { const r = 19, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 46 46'); svg.setAttribute('aria-hidden', 'true');
+  for (const [cls, dash] of [['bg', `${c} ${c}`], ['fg', `${c * f} ${c}`]]) { const ci = document.createElementNS(NS, 'circle'); ci.setAttribute('cx', '23'); ci.setAttribute('cy', '23'); ci.setAttribute('r', String(r)); ci.setAttribute('class', cls); ci.setAttribute('stroke-dasharray', dash); svg.append(ci); }
+  return svg; };
+/** This week against your usual week (the 8 weeks before it), or your goals' pace when you set goals. */
+export function weekRings(s, now = new Date()) {
+  const w = M.thisWeek(s, now), past = [];
+  for (let i = 1; i <= 8; i++) { const d = new Date(now); d.setDate(d.getDate() - 7 * i); const from = M.weekStart(d), to = new Date(from); to.setDate(to.getDate() + 6); past.push(M.between(s, keyOf(from), keyOf(to))); }
+  const avg = (f) => past.reduce((a, x) => a + f(x), 0) / past.length;
+  const goalWeek = (s.meta?.goals?.all || Object.entries(s.meta?.goals || {}).filter(([k]) => k !== 'all').reduce((a, [, n]) => a + (+n || 0), 0)) / 52;
+  const finT = Math.max(1, Math.round(goalWeek || avg(x => x.finished.length) || 1)), hrsT = Math.max(1, Math.round(avg(x => x.hours) || 5)), daysSoFar = now.getDay() + 1;
+  return { w, rings: [
+    { id: 'fin', n: w.finished.length, of: finT, label: 'finished', note: goalWeek ? 'goals pace' : 'your usual' },
+    { id: 'hrs', n: Math.round(w.hours * 10) / 10, of: hrsT, label: 'hours', note: 'your usual' },
+    { id: 'days', n: w.days.size, of: daysSoFar, label: 'days', note: `of ${daysSoFar} so far` }] };
 }
-function nudgeCard() {
-  const old = M.stale(S(), new Date()).slice(0, 3); if (!old.length) return null;
-  return h('div', { class: 'card nudge' }, h('div', { class: 'title' }, 'Still on these?'), ...old.map(m => h('div', { class: 'nd-row' }, coverEl(m, 'xs'), h('div', { class: 'grow' }, h('div', { class: 'small' }, h('b', {}, M.shown(m))), h('div', { class: 'tiny dim' }, `nothing for ${m.idle} days${progressText(m) ? ` · ${progressText(m)}` : ''}`)),
-    h('div', { class: 'row wrap nd-acts' }, h('button', { class: 'btn sm', onClick: () => { up(s => M.stillOn(s, m.id)); toast('Kept on the shelf'); } }, 'Still on it'), h('button', { class: 'btn sm ghost', onClick: () => { const b = S(); up(s => M.updateMedia(s, m.id, { status: 'paused' })); undoToast('On hold', b); } }, 'On hold'),
-      h('button', { class: 'btn sm ghost', onClick: () => { const b = S(); up(s => M.updateMedia(s, m.id, { status: 'dropped' })); undoToast('Dropped', b); } }, 'Drop'), h('button', { class: 'btn sm finish', onClick: () => finishSheet(m.id) }, '✓')))));
+function weekCard() {
+  const s = S(), now = new Date(), { w, rings } = weekRings(s, now), line = M.countLine(w);
+  return h('div', { class: 'card wkcard calm' }, h('div', { class: 'row' }, sticker('This week', 'lime'), h('span', { class: 'tiny dim right' }, `since ${DAY_NAMES[0]}`)),
+    h('div', { class: 'wk-rings', role: 'button', tabindex: '0', title: 'Open the review', onClick: () => ctx.go('review') },
+      ...rings.map(r => h('div', { class: `wk-ring r-${r.id}`, 'aria-label': `${r.n} ${r.label}, ${r.note} ${r.of}` }, ringSvg(r.n / r.of), h('b', {}, String(r.n)), h('span', { class: 'tiny' }, r.label), h('span', { class: 'tiny dim' }, r.id === 'days' ? r.note : `of ~${r.of}`)))),
+    h('div', { class: 'small muted wk-line' }, line || 'Nothing logged yet this week'));
+}
+/** What needs you: stale shelf titles, goals behind, finished titles without a tier, Steam games to sort. Worst first. */
+export function needsYou(s, now = new Date()) {
+  const out = [];
+  for (const m of M.stale(s, now)) out.push({ id: `stale:${m.id}`, w: 100 + m.idle, icon: '⏸', title: `Still on ${M.shown(m)}?`, sub: `nothing for ${m.idle} days${progressText(m) ? ` · ${progressText(m)}` : ''}`, act: 'Decide', run: () => decideSheet(m.id) });
+  for (const g of M.goalsProgress(s, now)) { const gap = Math.floor(g.expected - g.done); if (gap >= 1) { const k = g.kind === 'all' ? { name: 'titles', emoji: '✦' } : M.kindOf(g.kind); out.push({ id: `goal:${g.kind}`, w: 60 + Math.min(gap, 12) * 3, icon: k.emoji, title: `${gap} ${gap === 1 ? (k.one || k.name).toLowerCase() : k.name.toLowerCase()} behind your goal`, sub: `${g.done} of ${g.target} this year`, act: 'Pick one', run: () => ctx.go('backlog') }); } }
+  const since = keyOf(new Date(now.getTime() - 14 * 864e5));
+  for (const m of Object.values(s.media || {})) if (m.status === 'done' && !m.score && (m.finishedAt || '') >= since) out.push({ id: `rate:${m.id}`, w: 40, icon: '★', title: `Give ${M.shown(m)} a tier`, sub: `finished ${fmtDate(m.finishedAt)}`, act: 'Rate', run: () => ctx.openItem(m.id) });
+  const tri = M.toTriage(s).length; if (tri) out.push({ id: 'triage', w: 20 + Math.min(tri, 30), icon: '🎮', title: `${plural(tri, 'Steam game')} to sort`, sub: 'want to play, someday or no', act: 'Sort', run: () => ctx.go('backlog') });
+  return out.sort((a, b) => b.w - a.w);
+}
+function decideSheet(id) {
+  const m = S().media[id]; if (!m) return;
+  const go = (fn) => () => { close(); fn(); };
+  const { close } = ctx.sheet([h('h2', {}, `Still on ${M.shown(m)}?`), h('p', { class: 'small muted' }, progressText(m) || M.statusWord(m.kind, m.status)),
+    h('div', { class: 'row wrap sh-foot' },
+      h('button', { class: 'btn primary', onClick: go(() => { up(s => M.stillOn(s, id)); toast('Kept on the shelf'); }) }, 'Still on it'),
+      h('button', { class: 'btn finish', onClick: go(() => finishSheet(id)) }, '✓ Finished'),
+      h('button', { class: 'btn ghost', onClick: go(() => { const b = S(); up(s => M.updateMedia(s, id, { status: 'paused' })); undoToast('On hold', b); }) }, 'On hold'),
+      h('button', { class: 'btn ghost', onClick: go(() => { const b = S(); up(s => M.updateMedia(s, id, { status: 'dropped' })); undoToast('Dropped', b); }) }, 'Drop'))]);
+}
+function needsCard() {
+  const all = needsYou(S(), new Date()); if (!all.length) return null;
+  const shown = rt.needAll ? all : all.slice(0, 3);
+  return h('div', { class: 'card needs' }, h('div', { class: 'row' }, sticker('Needs you', 'cyan'), all.length > 3 ? h('span', { class: 'tiny dim right' }, `${all.length} in all`) : null),
+    ...shown.map(x => h('div', { class: 'ny-row' }, h('span', { class: 'ny-i', 'aria-hidden': 'true' }, x.icon), h('div', { class: 'grow' }, h('div', { class: 'small' }, h('b', {}, x.title)), h('div', { class: 'tiny dim' }, x.sub)), h('button', { class: 'btn sm', onClick: x.run }, x.act))),
+    all.length > 3 ? h('button', { class: 'btn ghost sm ny-more', onClick: () => { rt.needAll = !rt.needAll; ctx.render(); } }, rt.needAll ? 'Show fewer' : `${all.length - 3} more`) : null);
 }
 function upRow(res) { const rest = res.picks.filter((_, i) => i !== rt.pickAt % Math.max(1, res.picks.length)).slice(0, 8); return row('Up next', rest.map(p => posterCard(S().media[p.id], { sub: p.label })), { sub: res.day.why }); }
 function comfortRow() { const l = Object.values(S().media || {}).filter(m => m.status === 'done' && m.flags?.comfort).sort((a, b) => b.score - a.score).slice(0, 12); return row('Comfort picks', l.map(m => posterCard(m, { sub: M.kindOf(m.kind).one })), { sub: '♥ for after nights' }); }
@@ -82,6 +129,15 @@ function welcome() {
 export function renderToday() {
   const s = S(), c = CZ.custom(s), now = new Date(), res = P.picksFor(s, now, { n: 9, kinds: CZ.visibleKinds(s) });
   if (!Object.keys(s.media || {}).length) return [h('h1', { class: 'sr-only' }, 'Today'), welcome()];
-  const parts = { shelf: shelfRow, pick: () => pickCard(res), week: weekCard, nudge: nudgeCard, up: () => upRow(res), comfort: comfortRow, discover: discoverRow, goals: goalsCard };
-  return [h('div', { class: 'today-top' }, h('div', { class: 'tt-date' }, h('b', {}, DAY_NAMES[now.getDay()]), ` ${fmtDate(now)}`), actions()), ...c.today.rows.order.filter(id => !c.today.rows.hidden.includes(id)).map(id => { try { return parts[id]?.(); } catch (e) { console.warn(id, e); return null; } })];
+  const on = (id) => !c.today.rows.hidden.includes(id), safe = (id, fn) => { try { return fn(); } catch (e) { console.warn(id, e); return null; } };
+  const day = res.day;
+  const head = h('div', { class: 'td-head' }, h('h1', {}, 'Today'), h('div', { class: 'td-sub' }, h('span', { class: 'tt-date' }, h('b', {}, DAY_NAMES[now.getDay()]), ` ${fmtDate(now)}`), h('span', { class: `daychip d-${day.kind}` }, day.label)));
+  const more = { up: () => upRow(res), comfort: comfortRow, discover: discoverRow, goals: goalsCard };
+  const folded = c.today.rows.order.filter(id => more[id] && on(id)).map(id => safe(id, more[id])).filter(Boolean);
+  return [head,
+    on('pick') ? safe('pick', () => pickCard(res)) : null,
+    on('shelf') ? safe('shelf', shelfRow) : null,
+    on('week') ? safe('week', weekCard) : null,
+    on('nudge') ? safe('nudge', needsCard) : null,
+    folded.length ? h('details', { class: 'td-more', open: rt.moreOpen || null, onToggle: (e) => { rt.moreOpen = e.currentTarget.open; } }, h('summary', {}, h('span', {}, 'More for today'), h('span', { class: 'tiny dim' }, 'up next, comfort picks, discover, goals')), ...folded) : null];
 }

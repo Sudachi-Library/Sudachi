@@ -124,6 +124,12 @@ function at2(n) { return Date.parse('2026-11-16T00:00:00Z') + n; }
 delete B.media.g3;
 const mg = store.mergeStates(A, B);
 check(mg.media.a1.progress === 6 && mg.media.f2.score === 8 && !mg.media.g3 && mg.meta.goals.book === 15, 'two devices: edits on both sides survive, a delete holds, meta follows its edit time');
+{ // a phone whose clock ran 3 days ahead stamped a record; a later real edit elsewhere must still win (Orange 9.3.0 found this)
+  const ahead = Date.now() + 3 * 864e5, fast = { ...clone(fixture), media: { ...clone(fixture).media, a1: { ...fixture.media.a1, progress: 2, at: ahead } } };
+  store.replaceState(fast);
+  const s2 = store.update(x => ({ ...x, media: { ...x.media, a1: { ...x.media.a1, progress: 9, at: Date.now() } } }));
+  check(s2.media.a1.at > ahead && store.mergeStates(fast, s2).media.a1.progress === 9 && store.mergeStates(s2, fast).media.a1.progress === 9, 'an edit after a fast-clocked phone’s stamp still wins, in either merge order');
+}
 check(CZ.custom({ settings: { custom: { kinds: { hidden: ['anime', 'show', 'movie', 'manga', 'book', 'game', 'album'] } } } }).kinds.hidden.length === 6, 'Customise never hides every kind');
 check(RL.validRelay('https://script.google.com/macros/s/AKfy-123_x/exec') && !RL.validRelay('https://evil.example/exec') && RL.RELAY_SCRIPT.includes('function doGet') && RL.RELAY_SCRIPT.includes('/^\\d{17}$/'), 'relay: only Apps Script addresses, the script is complete');
 

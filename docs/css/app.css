@@ -1179,3 +1179,70 @@ details.card > summary b::after { content: " ▾"; color: var(--dim); }
 .cl-i { font-weight: 800; text-align: center; } .cl-row.ok .cl-i { color: var(--green); } .cl-row.bad .cl-i { color: var(--red); }
 @media (max-width: 420px) { .cl-row { grid-template-columns: 20px 1fr; } .cl-row .small { grid-column: 2; } }
 .topbar .sync.bad { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+/* ═══════════════ 1.5.0 The signature (claude/signature.md): wheel, corner fold, peel, pip ═══════════════ */
+/* Sudachi's wheel: the family orange wheel; Sudachi's lime segment carries record grooves and, while syncing, that segment alone
+   spins like a record playing (the other apps turn the whole wheel). */
+:root { --sig: #ff7a1a; --sig-deep: #e0600a; --sig-pale: #ffd9b8; --sig-app: #b8f03c; }
+.topbar .brand .mark { width: 26px; height: 26px; flex-shrink: 0; overflow: visible; }
+.mark .rind, .mark .rind2 { fill: var(--sig); } .mark .flesh { fill: var(--sig-pale); } .mark .seg { fill: var(--sig-app); } .mark .core { fill: var(--sig-deep); }
+.mark .pith path { stroke: var(--sig); stroke-width: 1.4; stroke-linecap: round; fill: none; }
+.mark .groove { stroke: #1a2a06; stroke-width: .7; stroke-linecap: round; fill: none; opacity: .75; }
+.mark .disc { transform-box: view-box; transform-origin: 16px 16px; }
+.topbar:has(.sync.busy) .brand .mark .disc { animation: sd-play 1.2s linear infinite; }
+@keyframes sd-play { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .topbar:has(.sync.busy) .brand .mark .disc { animation: none; } }
+:root[data-motion="off"] .topbar .brand .mark .disc { animation: none !important; }
+:is([data-ui="sudachi"], [data-ui="zine"]) .topbar .brand .mark { filter: drop-shadow(2px 2px 0 #000); }
+:root[data-ui="arcade"] .topbar .brand .mark .pith path { stroke: var(--ink); }
+/* corner fold: only on the card that leads a screen (it marks "start here", not every box) */
+.view .card.hero::after, #view-more > .card:first-of-type::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 16px; height: 16px; pointer-events: none; z-index: 2;
+  background: linear-gradient(225deg, var(--bg) 0 50%, var(--sig) 50% 100%); border-bottom-left-radius: 5px; border-top-right-radius: var(--r);
+  box-shadow: -1px 1px 2px rgba(0, 0, 0, .25);
+}
+#view-more > .card:first-of-type { position: relative; }
+:root[data-ui="arcade"] .view .card.hero::after, :root[data-ui="arcade"] #view-more > .card:first-of-type::after { border-radius: 0; box-shadow: none; }
+/* peel: a symmetrical rind strip drawn to the title's own width */
+.view h1:not(.sr-only) { position: relative; display: inline-block; padding-bottom: clamp(10px, .32em, 15px); }
+.view h1:not(.sr-only)::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: clamp(8px, .26em, 13px); pointer-events: none;
+  background: no-repeat center / 100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23b8f03c'/%3E%3Cstop offset='.5' stop-color='%23ff7a1a'/%3E%3Cstop offset='1' stop-color='%23b8f03c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 2.5 C 50 10, 150 10, 199 2.5 C 152 15.5, 48 15.5, 1 2.5 Z' fill='url(%23g)'/%3E%3Cpath d='M24 7.2 C 70 11.4, 130 11.4, 176 7.2' fill='none' stroke='%23fff1cf' stroke-width='1.2' stroke-linecap='round' opacity='.85' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 1px 1px rgba(160, 70, 0, .2));
+}
+/* pip: the seed that marks "now" — the active tab */
+nav.tabs button { position: relative; }
+nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; left: 50%; width: 6px; height: 8px; margin-left: -3px; background: var(--sig); border-radius: 50% 50% 46% 46% / 62% 62% 38% 38%; transform: rotate(180deg); }
+@media (min-width: 900px) { nav.tabs button.active::after { bottom: auto; left: auto; right: 12px; top: 50%; margin: -4px 0 0; transform: rotate(90deg); } }
+:root[data-ui="arcade"] nav.tabs button.active::after { border-radius: 0; width: 6px; height: 6px; }
+
+/* ═══════════════ 1.5.0 Calm Today: what's next, the week as rings, what needs you ═══════════════ */
+.td-head { margin: 2px 0 14px; }
+.td-head h1 { font-family: var(--display); font-size: clamp(28px, 7.4vw, 40px); }
+.td-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.td-sub .tt-date { font-size: 14px; }
+.wk-rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 6px; cursor: pointer; }
+.wk-ring { display: grid; justify-items: center; gap: 1px; padding: 8px 2px; border-radius: var(--rs); background: var(--card2); position: relative; }
+.wk-ring svg { width: 52px; height: 52px; transform: rotate(-90deg); }
+.wk-ring circle { fill: none; stroke-width: 4; } .wk-ring .bg { stroke: color-mix(in srgb, currentColor 18%, transparent); } .wk-ring .fg { stroke: currentColor; stroke-linecap: round; }
+.wk-ring.r-fin { color: var(--acc, #b8f03c); } .wk-ring.r-hrs { color: var(--cyn, #21d4fd); } .wk-ring.r-days { color: var(--pink, #ff2e88); }
+.wk-ring b { position: absolute; top: 24px; font-family: var(--display); font-size: 17px; color: var(--text); line-height: 1; }
+.wk-ring .tiny { color: var(--text); font-weight: 600; } .wk-ring .tiny.dim { color: var(--dim); font-weight: 400; }
+.wk-line { margin-top: 2px; }
+.needs .ny-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); } .needs .ny-row:first-of-type { border-top: 0; margin-top: 6px; }
+.ny-i { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--card2); flex: none; font-size: 15px; }
+.needs .grow { min-width: 0; } .needs .grow b { overflow-wrap: anywhere; }
+.ny-more { margin-top: 4px; }
+.td-more { margin: 4px 0 14px; }
+.td-more > summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; list-style: none; padding: 12px 16px; border-radius: var(--r); border: 1px dashed var(--line2); font-weight: 700; margin-bottom: 12px; }
+.td-more > summary::-webkit-details-marker { display: none; }
+.td-more > summary::before { content: "▸"; color: var(--dim); } .td-more[open] > summary::before { content: "▾"; }
+.pm-list { display: grid; gap: 8px; margin-top: 10px; }
+.pm-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--rs); background: var(--card2); border: 1px solid var(--line); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pm-opt .grow { display: grid; gap: 2px; } .pm-opt:hover, .pm-opt:focus-visible { border-color: var(--acc, var(--sig)); }
+.pm-i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: var(--card); font-size: 18px; flex: none; }
+/* nothing under 12 px */
+.tiny { font-size: 12px; }
+/* the wheel beside the name on the desktop rail */
+.rail-mark { display: none; }
+@media (min-width: 900px) { nav.tabs .rail-mark { display: block; position: absolute; top: 24px; left: 22px; width: 28px; height: 28px; } nav.tabs::before { left: 58px !important; } :is([data-ui="sudachi"], [data-ui="zine"]) nav.tabs .rail-mark { filter: drop-shadow(2px 2px 0 #000); } body:has(.topbar .sync.busy) nav.tabs .rail-mark .disc { animation: sd-play 1.2s linear infinite; } }

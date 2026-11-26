@@ -27,7 +27,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.5.0';
 const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
 const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
 
@@ -51,7 +51,7 @@ async function boot() {
   $('#btnRefresh').addEventListener('click', () => refreshAll(true));
   $('#btnMore').addEventListener('click', () => show('more'));
   $('#btnSearch').addEventListener('click', () => openSearch());
-  $('#btnLog')?.addEventListener('click', () => IT.logSheet());
+  $('#btnLog')?.addEventListener('click', () => TU.plusMenu());   // the one + holds every way to add (calm screens, Zest 1.2.0)
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
@@ -64,6 +64,7 @@ async function boot() {
     else if (e.key === 'r') { if (!rt.online) toast('Offline — Sudachi syncs when you are back online'); else refreshAll(true); }
     else if (e.key === ',') show('more');
     else if (e.key === 'l') { IT.logSheet(); e.preventDefault(); }
+    else if (e.key === '+') { TU.plusMenu(); e.preventDefault(); }
     else if (e.key === 'a') { IT.addSheet(); e.preventDefault(); }
     else if (e.key === 'd') { go('backlog', 'dump'); e.preventDefault(); }
     else if (e.key === 'i') { IU.importSheet(); e.preventDefault(); }
@@ -76,6 +77,7 @@ async function boot() {
     openItem: (id) => IT.openItem(id), finish: (id) => IT.finishSheet(id), sync: () => refreshAll(true) });
   store.subscribe(() => { applyLook(); render(); publishSoon(); coversSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
+  if (wasDirty()) rt.saveDirty = true;   // an edit from the last visit never reached Drive: the next sync saves it
   R.load(); loadHubCache(); G.loadSeen(Object.keys(S().media || {}).length > 0 && !store.recovery);
   const back = await G.takeRedirect();   // back from Google's sign-in page (installed app): keep the token, tidy the address
   handleIncoming();
@@ -231,9 +233,15 @@ function renderSync() {
 // read it — otherwise Sudachi pulls, merges and writes the merged copy. Drive answers "anything new?" through its changes
 // feed, so a sync where nothing moved is a single request; only what changed is read again.
 let saveTimer = null, saving = null;
+// "Not on Drive yet" must outlive the page: an edit made just before closing the app would otherwise never upload, since the
+// next sync sees nothing moved on Drive and skips the save (found by Zest 1.0.0, 25/11/2026). Cleared only after a save lands.
+const DIRTY_KEY = 'sudachi.dirty';
+function markDirty() { rt.saveDirty = true; try { localStorage.setItem(DIRTY_KEY, String(Date.now())); } catch {} }
+function markClean() { if (rt.saveDirty) return; try { localStorage.removeItem(DIRTY_KEY); } catch {} }
+function wasDirty() { try { return !!localStorage.getItem(DIRTY_KEY); } catch { return false; } }
 function scheduleRemoteSave() {
   if (!G.wasSignedIn()) return;
-  rt.saveDirty = true;
+  markDirty();
   clearTimeout(saveTimer);
   if (!G.isSignedIn() || !rt.online) return;   // stays dirty: the next sync saves it
   saveTimer = setTimeout(() => withDriveLock(() => saveStateNow()).catch(e => { console.warn('remote save failed', e.message); retryLater([e.message]); }), 2500);
@@ -252,6 +260,7 @@ async function saveStateNow() {
       try { await G.saveRemoteState(root, stripForRemote(S()), { force: true }); } catch (e2) { rt.saveDirty = true; throw e2; }
     }
     rt.lastSave = Date.now();
+    markClean();   // only if nothing new was edited while this save was on its way
   })().finally(() => { saving = null; });
   return saving;
 }

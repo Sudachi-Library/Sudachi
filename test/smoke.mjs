@@ -36,7 +36,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   check(/Pick for today/.test(today) && /On the shelf/.test(today) && /This week/i.test(today), 'Today: pick, shelf, week');
   if (time.startsWith('2026-11-22')) check(/After a night/.test(today), 'Today knows you came off a night');
   if (time.startsWith('2026-11-14')) check(/Day off/.test(today), 'Today knows it is a day off');
-  if (time.startsWith('2026-11-16')) check(/Still on these/.test(today) && /Test Quest/.test(today), 'still on this? for the old game');
+  if (time.startsWith('2026-11-16')) check(/Needs you/.test(today) && /Still on Test Quest/.test(today), 'Needs you: still on the old game?');
   await sheetCheck(() => p.click('#view-today .shelf .pc-hit >> nth=0'), 'item sheet');
   await p.click('#view-today .shelf .pc-hit >> nth=0'); await sleep(300); await sheetCheck(() => p.click('.sheet button:has-text("Cover")'), 'cover sheet');
   // +1 episode on the shelf
@@ -48,8 +48,9 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   await clean(p, '.sheet', 'finish sheet');
   await p.click('.sheet .tierpick button[data-t="A+"]'); await p.click('.sheet .flags button:has-text("Comfort")'); await p.click('.sheet button:has-text("Save")'); await sleep(400);
   let s = await state0(p); check(s.media.s1.status === 'done' && s.media.s1.score === 9 && s.media.s1.flags.comfort && s.media.s1.startedAt === '2026-11-10', 'finished with A+ and ♥, start date kept');
-  await sheetCheck(() => p.click('#btnLog'), 'log sheet');
-  await sheetCheck(() => p.click('#view-today .qbar button:has-text("Add")'), 'add sheet');
+  await sheetCheck(() => p.click('#btnLog'), 'the + menu');
+  await p.click('#btnLog'); await sleep(250); await sheetCheck(() => p.click('.sheet .pm-opt:has-text("Log")'), 'log sheet from the + menu');
+  await p.click('#btnLog'); await sleep(250); await sheetCheck(() => p.click('.sheet .pm-opt:has-text("Add a title")'), 'add sheet from the + menu');
   // Library
   await tab('library');
   await p.fill('#view-library .lib-search', 'test film'); await sleep(300);

@@ -25,5 +25,12 @@ for (const f of files) {
     for (const n of used) if (!ex.has(n)) bad.push(`${f}: ${m[1]}.${n} is not exported by ${m[2]}`);
   }
 }
+// The stylesheet must close every rule: one missing } silently drops every rule after it (Zest 1.1.0, 25/11/2026).
+for (const css of fs.readdirSync(path.join(dir, '../css')).filter(f => f.endsWith('.css'))) {
+  const t = fs.readFileSync(path.join(dir, '../css', css), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+  let depth = 0, line = 1, low = 0;
+  for (const ch of t) { if (ch === '\n') line++; if (ch === '{') depth++; if (ch === '}') { depth--; if (depth < 0) { bad.push(`${css}: a } with no rule to close at line ${line}`); depth = 0; } } }
+  if (depth > 0) bad.push(`${css}: ${depth} rule(s) never closed — every style after them is dropped`);
+}
 if (bad.length) { console.log(bad.map(b => '  ✗ ' + b).join('\n')); console.log(`FAILED: ${bad.length}`); process.exit(1); }
-console.log(`  ✓ imports: ${files.length} modules, every name exists`);
+console.log(`  ✓ imports: ${files.length} modules, every name exists; stylesheet braces balanced`);
